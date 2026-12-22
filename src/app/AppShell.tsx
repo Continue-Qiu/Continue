@@ -15,31 +15,38 @@ import {
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { InsightsView } from '@/features/insights/components/InsightsView';
 import { SettingsView } from '@/features/settings/components/SettingsView';
+import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { SoundscapeView } from '@/features/soundscape/components/SoundscapeView';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { platform } from '@/platform';
 import { useDeviceProfile } from '@/platform/useDeviceProfile';
+import { MotionIcon, type IconMotionVariant } from '@/shared/components/MotionIcon';
 import { cn } from '@/shared/utils/cn';
 
-const NAV_ITEMS: Array<{ id: AppTabId; label: string; icon: typeof Timer }> = [
-  { id: 'focus', label: '专注', icon: Timer },
-  { id: 'sound', label: '声景', icon: AudioLines },
-  { id: 'insights', label: '洞察', icon: BarChart3 },
-  { id: 'settings', label: '设置', icon: Settings },
+const NAV_ITEMS: Array<{
+  id: AppTabId;
+  label: string;
+  icon: typeof Timer;
+  motion: IconMotionVariant;
+}> = [
+  { id: 'focus', label: '专注', icon: Timer, motion: 'swing' },
+  { id: 'sound', label: '声景', icon: AudioLines, motion: 'wave' },
+  { id: 'insights', label: '洞察', icon: BarChart3, motion: 'rise' },
+  { id: 'settings', label: '设置', icon: Settings, motion: 'rotate' },
 ];
 
 function SoundLevelBars({ active }: { active: boolean }) {
   return (
-    <span className="inline-flex items-end gap-[2px] h-3">
+    <span className="inline-flex items-end gap-[2.5px] h-3.5">
       {[0, 1, 2].map((idx) => (
         <span
           key={idx}
           className={cn(
-            'w-[2px] rounded-full transition-colors',
+            'w-[2px] rounded-full transition-all duration-200',
             active
               ? 'h-full bg-[var(--accent-break)] animate-level'
-              : 'h-1.5 bg-current opacity-60',
+              : 'h-1.5 bg-current opacity-65',
           )}
           style={{ animationDelay: `${idx * 0.22}s` }}
         />
@@ -48,10 +55,22 @@ function SoundLevelBars({ active }: { active: boolean }) {
   );
 }
 
+export type EffectiveNavLayout = 'bottom' | 'left' | 'top';
+
 export function AppShell() {
   const [activeTab, setActiveTab] = useState<AppTabId>('focus');
+  const [logoBurst, setLogoBurst] = useState(0);
+  const [soundBurst, setSoundBurst] = useState(0);
+  const [tabBursts, setTabBursts] = useState<Record<AppTabId, number>>({
+    focus: 0,
+    sound: 0,
+    insights: 0,
+    settings: 0,
+  });
+
   const profile = useDeviceProfile();
 
+  const navPosition = useSettingsStore((state) => state.navPosition);
   const zenMode = useFocusStore((state) => state.zenMode);
   const hudAwake = useFocusStore((state) => state.hudAwake);
   const setZenMode = useFocusStore((state) => state.setZenMode);
@@ -65,7 +84,11 @@ export function AppShell() {
 
   const handleSelectTab = useCallback(
     (tab: AppTabId) => {
-      if (tab === activeTab) return;
+      setTabBursts((prev) => ({ ...prev, [tab]: prev[tab] + 1 }));
+      if (tab === activeTab) {
+        triggerTactile('detent');
+        return;
+      }
       triggerTactile('detent');
       setActiveTab(tab);
       setHudAwake(true);
@@ -118,62 +141,83 @@ export function AppShell() {
     };
   }, [setZenMode]);
 
-  // 专注运行且 HUD 处于睡眠态时，所有导航浮层平滑淡出（固定定位，零布局抖动！）
   const navFadedOut = activeTab === 'focus' && (zenMode || (timerRunning && !hudAwake));
   const isTabletPortrait = profile.formFactor === 'tablet' && !profile.isLandscape;
-  const useBottomNav = profile.formFactor === 'phone' || isTabletPortrait;
-  const useRailNav =
-    profile.formFactor === 'phone-landscape' ||
-    (profile.formFactor === 'tablet' && profile.isLandscape);
-  const useTopNav = profile.formFactor === 'desktop';
+
+  // 支持用户强制指定任意导航位置，也支持三端自适应
+  const effectiveNav: EffectiveNavLayout =
+    navPosition !== 'auto'
+      ? navPosition
+      : profile.formFactor === 'desktop'
+        ? 'top'
+        : profile.formFactor === 'phone-landscape' ||
+            (profile.formFactor === 'tablet' && profile.isLandscape)
+          ? 'left'
+          : 'bottom';
+
+  const useBottomNav = effectiveNav === 'bottom';
+  const useRailNav = effectiveNav === 'left';
+  const useTopNav = effectiveNav === 'top';
+
   const activeNavIndex = Math.max(
     0,
     NAV_ITEMS.findIndex((item) => item.id === activeTab),
   );
 
+  const handleBrandClick = () => {
+    setLogoBurst((n) => n + 1);
+    handleSelectTab('focus');
+  };
+
+  const handleSoundToggle = () => {
+    setSoundBurst((n) => n + 1);
+    triggerTactile('toggle');
+    void toggleSound();
+  };
+
   return (
     <div className="relative app-viewport overflow-hidden bg-[var(--surface-0)]">
-      {/* 全屏有机模糊动态背景（穿透 Android 15 透明状态栏与导航栏，彻底解决顶部断层） */}
+      {/* 全屏动态流体舞台（支持哑光丝绒 / 柔雾光晕双引擎） */}
       <AmbientCanvas />
-      {/* 超细静态胶片颗粒层 */}
       <div className="grain-overlay" aria-hidden="true" />
 
-      {/* 1. 电脑桌面：顶部悬浮极简导航栏 */}
+      {/* 1. 顶部悬浮 iOS 液态玻璃浮岛导航（桌面默认，或用户手动指定「顶浮岛」） */}
       {useTopNav && (
         <header
+          inert={navFadedOut ? true : undefined}
           className={cn(
-            'fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-7 border-b transition-all duration-500 ease-out safe-top-pad safe-side-pad',
-            activeTab === 'focus'
-              ? 'border-transparent bg-transparent'
-              : 'border-[var(--hairline)] surface-bar',
+            'fixed top-0 left-0 right-0 z-30 pointer-events-none flex items-center justify-between gap-2 px-3 sm:px-7 pt-2.5 safe-top-pad safe-side-pad transition-all duration-500 ease-out',
             navFadedOut
-              ? 'opacity-0 -translate-y-2 pointer-events-none'
+              ? 'opacity-0 -translate-y-3'
               : 'opacity-100 translate-y-0',
           )}
-          style={{ minHeight: 'calc(62px + var(--safe-top))' }}
         >
+          {/* 左岛：品牌玻璃胶囊 */}
           <button
             type="button"
-            onClick={() => handleSelectTab('focus')}
-            className="inline-flex items-center gap-2.5 cursor-pointer group min-w-[136px]"
+            onClick={handleBrandClick}
+            className="group pointer-events-auto ios-glass-nav h-11 px-3.5 sm:px-4 rounded-full inline-flex items-center gap-2.5 cursor-pointer transition-transform duration-200 active:scale-[0.93]"
           >
-            <img
-              src="/icons/logo-white.png"
-              alt="Continue"
-              className="h-6 w-6 brand-logo-mark object-contain transition-transform group-hover:scale-105"
-            />
-            <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--ink-1)]">
+            <MotionIcon burstKey={logoBurst} variant="pop">
+              <img
+                src="/icons/logo-white.png"
+                alt="Continue"
+                className="h-5 w-5 brand-logo-mark object-contain"
+              />
+            </MotionIcon>
+            <span className="hidden sm:inline text-[13px] font-semibold tracking-[-0.01em] text-[var(--ink-1)]">
               Continue
             </span>
           </button>
 
+          {/* 中岛：弹簧滑动液态玻璃导航胶囊 */}
           <nav
             aria-label="主导航"
-            className="relative inline-grid grid-cols-4 items-center p-1 rounded-xl surface-well"
+            className="pointer-events-auto relative inline-grid grid-cols-4 items-center p-[4px] rounded-full ios-glass-nav select-none"
           >
             <span
               aria-hidden="true"
-              className="absolute top-1 bottom-1 left-1 rounded-[9px] bg-[var(--surface-2)] border border-[var(--hairline-strong)] shadow-[inset_0_1px_0_var(--specular),0_1px_3px_rgba(0,0,0,0.22)] transition-transform duration-300"
+              className="ios-glass-pill pointer-events-none absolute top-[4px] bottom-[4px] left-[4px] rounded-full transition-transform duration-350"
               style={{
                 width: 'calc((100% - 8px) / 4)',
                 transform: `translateX(${activeNavIndex * 100}%)`,
@@ -181,6 +225,7 @@ export function AppShell() {
               }}
             />
             {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
               const active = activeTab === item.id;
               return (
                 <button
@@ -188,25 +233,35 @@ export function AppShell() {
                   type="button"
                   onClick={() => handleSelectTab(item.id)}
                   className={cn(
-                    'relative z-10 h-8 px-4 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-200 whitespace-nowrap',
-                    active ? 'text-[var(--ink-1)]' : 'text-[var(--ink-3)] hover:text-[var(--ink-2)]',
+                    'group relative z-10 h-9 px-3 sm:px-4 rounded-full text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-200 whitespace-nowrap active:scale-[0.93]',
+                    active
+                      ? 'text-[var(--ink-1)] font-semibold'
+                      : 'text-[var(--ink-2)]/80 hover:text-[var(--ink-1)] font-medium',
                   )}
                 >
+                  <MotionIcon
+                    burstKey={tabBursts[item.id]}
+                    variant={item.motion}
+                    className="hidden md:inline-flex"
+                  >
+                    <Icon className="h-3.5 w-3.5" strokeWidth={active ? 2.1 : 1.7} />
+                  </MotionIcon>
                   <span>{item.label}</span>
                   {item.id === 'sound' && soundEnabled && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-break)]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex items-center justify-end gap-2 min-w-[136px]">
+          {/* 右岛：计时状态回跳胶囊 + 声景开关圆岛 */}
+          <div className="pointer-events-auto flex items-center justify-end gap-2">
             {activeTab !== 'focus' && timerActive && (
               <button
                 type="button"
                 onClick={() => handleSelectTab('focus')}
-                className="inline-flex items-center gap-2 h-8 px-3 rounded-full surface-panel hover:border-[var(--hairline-strong)] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 h-11 px-3.5 rounded-full ios-glass-nav cursor-pointer transition-transform active:scale-[0.94]"
                 title="返回专注计时"
               >
                 <span
@@ -216,68 +271,62 @@ export function AppShell() {
                       snapshot.phase !== 'focus' ? 'var(--accent-break)' : 'var(--accent)',
                   }}
                 />
-                <span className="tabular-nums text-xs font-medium text-[var(--ink-1)]">
+                <span className="tabular-nums text-xs font-semibold text-[var(--ink-1)]">
                   {formattedTime}
                 </span>
               </button>
             )}
             <button
               type="button"
-              onClick={() => {
-                triggerTactile('detent');
-                void toggleSound();
-              }}
+              onClick={handleSoundToggle}
               aria-label={soundEnabled ? '静音声景' : '开启声景'}
               title={soundEnabled ? '静音 (M)' : '开启声景 (M)'}
               className={cn(
-                'h-8 px-2.5 rounded-lg inline-flex items-center gap-1.5 border cursor-pointer transition-colors',
-                soundEnabled
-                  ? 'surface-panel border-[var(--hairline-strong)] text-[var(--accent-break)]'
-                  : 'border-transparent text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
+                'group h-11 w-11 rounded-full ios-glass-nav inline-flex items-center justify-center cursor-pointer transition-all active:scale-[0.9]',
+                soundEnabled ? 'text-[var(--accent-break)]' : 'text-[var(--ink-2)] hover:text-[var(--ink-1)]',
               )}
             >
-              <SoundLevelBars active={soundEnabled} />
+              <MotionIcon burstKey={soundBurst} variant="wave" showHalo>
+                <SoundLevelBars active={soundEnabled} />
+              </MotionIcon>
             </button>
           </div>
         </header>
       )}
 
-      {/* 2. 平板 & 手机横屏：左侧悬浮 Navigation Rail（完整安全区适配） */}
+      {/* 2. 左侧离边悬浮 iOS 液态玻璃胶囊栏（横屏默认，或用户手动指定「左悬浮」） */}
       {useRailNav && (
         <aside
+          inert={navFadedOut ? true : undefined}
           className={cn(
-            'fixed top-0 bottom-0 left-0 z-30 flex flex-col items-center justify-between border-r transition-all duration-500 ease-out',
-            profile.formFactor === 'phone-landscape' ? 'w-[60px] px-1.5' : 'w-[76px] px-2',
-            activeTab === 'focus'
-              ? 'border-transparent bg-transparent'
-              : 'border-[var(--hairline)] surface-bar',
+            'fixed top-1/2 -translate-y-1/2 z-30 flex flex-col items-center justify-between gap-3 ios-glass-nav rounded-[30px] p-1.5 select-none transition-all duration-500 ease-out',
+            profile.formFactor === 'phone-landscape'
+              ? 'w-[54px] max-h-[calc(100dvh-16px)] py-2'
+              : 'w-[66px] max-h-[calc(100dvh-32px)] py-3',
             navFadedOut
-              ? 'opacity-0 -translate-x-2 pointer-events-none'
-              : 'opacity-100 translate-x-0',
+              ? 'opacity-0 -translate-x-5 scale-[0.96] pointer-events-none'
+              : 'opacity-100 translate-x-0 scale-100',
           )}
           style={{
-            paddingTop: 'max(1rem, var(--safe-top))',
-            paddingBottom: 'max(1rem, var(--safe-bottom))',
-            paddingLeft: 'max(0.375rem, var(--safe-left))',
+            left: 'max(10px, calc(8px + var(--safe-left)))',
           }}
         >
           <button
             type="button"
-            onClick={() => handleSelectTab('focus')}
-            className="flex flex-col items-center gap-1 cursor-pointer"
+            onClick={handleBrandClick}
+            className="group h-10 w-10 rounded-full inline-flex items-center justify-center hover:bg-white/10 cursor-pointer transition-transform active:scale-90"
             aria-label="Continue 首页"
           >
-            <img
-              src="/icons/logo-white.png"
-              alt="Continue"
-              className={cn(
-                'brand-logo-mark object-contain',
-                profile.formFactor === 'phone-landscape' ? 'h-7 w-7' : 'h-8 w-8',
-              )}
-            />
+            <MotionIcon burstKey={logoBurst} variant="pop">
+              <img
+                src="/icons/logo-white.png"
+                alt="Continue"
+                className="h-6 w-6 brand-logo-mark object-contain"
+              />
+            </MotionIcon>
           </button>
 
-          <nav className="flex flex-col items-center gap-2 w-full" aria-label="侧边导航">
+          <nav className="flex flex-col items-center gap-1.5 w-full" aria-label="侧边导航">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -288,39 +337,44 @@ export function AppShell() {
                   onClick={() => handleSelectTab(item.id)}
                   aria-label={item.label}
                   className={cn(
-                    'relative w-full rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors',
-                    profile.formFactor === 'phone-landscape' ? 'min-h-[44px] py-1.5' : 'min-h-[54px] py-2',
+                    'group relative w-full rounded-[22px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-200 active:scale-[0.91]',
+                    profile.formFactor === 'phone-landscape' ? 'min-h-[40px] py-1' : 'min-h-[52px] py-1.5',
                     active
-                      ? 'surface-panel text-[var(--ink-1)]'
-                      : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]/60',
+                      ? 'ios-glass-pill text-[var(--ink-1)]'
+                      : 'text-[var(--ink-2)]/75 hover:text-[var(--ink-1)] hover:bg-white/6',
                   )}
                 >
-                  {active && (
-                    <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full bg-[var(--accent)]" />
-                  )}
-                  <div className="relative">
-                    <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2 : 1.6} />
-                    {item.id === 'sound' && soundEnabled && (
-                      <span className="absolute -top-0.5 -right-1 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)]" />
-                    )}
-                    {item.id === 'focus' && timerRunning && activeTab !== 'focus' && (
-                      <span className="absolute -top-0.5 -right-1 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
-                    )}
-                  </div>
+                  <MotionIcon
+                    burstKey={tabBursts[item.id]}
+                    variant={item.motion}
+                    showHalo={active}
+                  >
+                    <div className="relative">
+                      <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.15 : 1.65} />
+                      {item.id === 'sound' && soundEnabled && (
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />
+                      )}
+                      {item.id === 'focus' && timerRunning && activeTab !== 'focus' && (
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                      )}
+                    </div>
+                  </MotionIcon>
                   {profile.formFactor !== 'phone-landscape' && (
-                    <span className="text-[10px] font-medium">{item.label}</span>
+                    <span className={cn('text-[10px]', active ? 'font-semibold' : 'font-medium')}>
+                      {item.label}
+                    </span>
                   )}
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-1.5">
             {activeTab !== 'focus' && timerActive && (
               <button
                 type="button"
                 onClick={() => handleSelectTab('focus')}
-                className="px-1.5 py-1 rounded-md surface-panel text-[10px] tabular-nums font-medium text-[var(--ink-1)] cursor-pointer"
+                className="px-2 py-1 rounded-full surface-panel text-[10px] tabular-nums font-semibold text-[var(--ink-1)] cursor-pointer active:scale-90"
                 title="返回专注"
               >
                 {formattedTime}
@@ -328,44 +382,54 @@ export function AppShell() {
             )}
             <button
               type="button"
-              onClick={() => {
-                triggerTactile('detent');
-                void toggleSound();
-              }}
+              onClick={handleSoundToggle}
               aria-label={soundEnabled ? '静音声景' : '开启声景'}
-              className="h-9 w-9 rounded-xl inline-flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-[var(--surface-1)]/60 cursor-pointer"
+              className={cn(
+                'group h-9 w-9 rounded-full inline-flex items-center justify-center hover:bg-white/10 cursor-pointer transition-all active:scale-90',
+                soundEnabled ? 'text-[var(--accent-break)]' : 'text-[var(--ink-2)]',
+              )}
             >
-              <SoundLevelBars active={soundEnabled} />
+              <MotionIcon burstKey={soundBurst} variant="wave" showHalo>
+                <SoundLevelBars active={soundEnabled} />
+              </MotionIcon>
             </button>
           </div>
         </aside>
       )}
 
-      {/* 3. 手机竖屏 & 平板竖屏：悬浮透明顶栏（顶部安全区自然融入动态背景） */}
+      {/* 3. 底部导航模式下的顶部轻悬浮液态玻璃微岛（品牌徽标 + 声景/计时快捷岛） */}
       {useBottomNav && (
         <header
+          inert={navFadedOut ? true : undefined}
           className={cn(
-            'fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 sm:px-7 border-b transition-all duration-500 ease-out safe-top-pad',
-            activeTab === 'focus'
-              ? 'border-transparent bg-transparent'
-              : 'border-[var(--hairline)] surface-bar',
+            'fixed top-0 left-0 right-0 z-30 pointer-events-none flex items-center justify-between px-4 sm:px-7 pt-2.5 safe-top-pad transition-all duration-500 ease-out',
             navFadedOut
-              ? 'opacity-0 -translate-y-2 pointer-events-none'
+              ? 'opacity-0 -translate-y-2'
               : 'opacity-100 translate-y-0',
           )}
-          style={{ minHeight: isTabletPortrait ? 'calc(54px + var(--safe-top))' : 'calc(48px + var(--safe-top))' }}
         >
-          <div className="inline-flex items-center gap-2">
-            <img src="/icons/logo-white.png" alt="Continue" className="h-5 w-5 brand-logo-mark object-contain" />
+          <button
+            type="button"
+            onClick={handleBrandClick}
+            className="group pointer-events-auto ios-glass-nav h-9 px-3 rounded-full inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-[0.92]"
+          >
+            <MotionIcon burstKey={logoBurst} variant="pop">
+              <img
+                src="/icons/logo-white.png"
+                alt="Continue"
+                className="h-4.5 w-4.5 brand-logo-mark object-contain"
+              />
+            </MotionIcon>
             <span className="text-xs font-semibold tracking-[-0.01em] text-[var(--ink-1)]">
               Continue
             </span>
-          </div>
+          </button>
+
           {activeTab !== 'focus' && timerActive ? (
             <button
               type="button"
               onClick={() => handleSelectTab('focus')}
-              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full surface-panel cursor-pointer"
+              className="pointer-events-auto inline-flex items-center gap-1.5 h-9 px-3 rounded-full ios-glass-nav cursor-pointer transition-transform active:scale-[0.92]"
             >
               <span
                 className={cn('h-1.5 w-1.5 rounded-full', timerRunning && 'animate-pulse')}
@@ -374,40 +438,40 @@ export function AppShell() {
                     snapshot.phase !== 'focus' ? 'var(--accent-break)' : 'var(--accent)',
                 }}
               />
-              <span className="tabular-nums text-[11px] font-medium text-[var(--ink-1)]">
+              <span className="tabular-nums text-[11px] font-semibold text-[var(--ink-1)]">
                 {formattedTime}
               </span>
             </button>
           ) : (
             <button
               type="button"
-              onClick={() => {
-                triggerTactile('detent');
-                void toggleSound();
-              }}
+              onClick={handleSoundToggle}
               aria-label={soundEnabled ? '静音声景' : '开启声景'}
-              className="h-9 px-2 inline-flex items-center gap-1.5 text-[var(--ink-2)] hover:text-[var(--ink-1)] cursor-pointer"
+              className={cn(
+                'group pointer-events-auto h-9 w-9 rounded-full ios-glass-nav inline-flex items-center justify-center cursor-pointer transition-all active:scale-[0.9]',
+                soundEnabled ? 'text-[var(--accent-break)]' : 'text-[var(--ink-2)] hover:text-[var(--ink-1)]',
+              )}
             >
-              <SoundLevelBars active={soundEnabled} />
+              <MotionIcon burstKey={soundBurst} variant="wave" showHalo>
+                <SoundLevelBars active={soundEnabled} />
+              </MotionIcon>
             </button>
           )}
         </header>
       )}
 
-      {/* 主内容画布：固定占位安全区，专注页内容全屏居中永不跳动 */}
+      {/* 主内容画布 */}
       <main
         className="relative z-10 h-full calm-scroll transition-[padding] duration-500 ease-out"
         style={{
           paddingTop: useTopNav
             ? activeTab === 'focus'
               ? 'var(--safe-top)'
-              : 'calc(62px + var(--safe-top))'
+              : 'calc(64px + var(--safe-top))'
             : useBottomNav
               ? activeTab === 'focus'
                 ? 'var(--safe-top)'
-                : isTabletPortrait
-                  ? 'calc(54px + var(--safe-top))'
-                  : 'calc(48px + var(--safe-top))'
+                : 'calc(52px + var(--safe-top))'
               : 'var(--safe-top)',
           paddingBottom:
             useBottomNav && activeTab !== 'focus' && !profile.keyboardOpen
@@ -416,8 +480,8 @@ export function AppShell() {
           paddingLeft:
             useRailNav && !navFadedOut
               ? profile.formFactor === 'phone-landscape'
-                ? 'calc(60px + var(--safe-left))'
-                : 'calc(76px + var(--safe-left))'
+                ? 'calc(72px + var(--safe-left))'
+                : 'calc(86px + var(--safe-left))'
               : 'var(--safe-left)',
           paddingRight: 'var(--safe-right)',
         }}
@@ -427,7 +491,7 @@ export function AppShell() {
           className={cn('view-enter', activeTab === 'focus' ? 'h-full' : 'min-h-full')}
         >
           {activeTab === 'focus' && (
-            <FocusView formFactor={profile.formFactor} useBottomNav={useBottomNav} />
+            <FocusView formFactor={profile.formFactor} effectiveNav={effectiveNav} />
           )}
           {activeTab === 'sound' && <SoundscapeView />}
           {activeTab === 'insights' && <InsightsView />}
@@ -435,26 +499,26 @@ export function AppShell() {
         </div>
       </main>
 
-      {/* 3b. 手机竖屏 & 平板竖屏：iOS 液态玻璃态悬浮胶囊底部导航栏 */}
+      {/* 3b. 底部 iOS 液态玻璃态悬浮胶囊导航栏 */}
       {useBottomNav && !profile.keyboardOpen && (
         <nav
           aria-label="底部导航"
+          inert={navFadedOut ? true : undefined}
           style={{
             bottom: 'calc(12px + var(--safe-bottom))',
             transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
           }}
           className={cn(
             'fixed left-1/2 -translate-x-1/2 z-30 rounded-full p-[5px] ios-glass-nav select-none transition-all duration-500',
-            isTabletPortrait
-              ? 'w-[min(calc(100vw-48px),408px)]'
-              : 'w-[min(calc(100vw-28px),364px)]',
+            isTabletPortrait || profile.formFactor === 'desktop'
+              ? 'w-[min(calc(100vw-48px),412px)]'
+              : 'w-[min(calc(100vw-28px),366px)]',
             navFadedOut
               ? 'opacity-0 translate-y-5 scale-[0.96] pointer-events-none'
               : 'opacity-100 translate-y-0 scale-100',
           )}
         >
           <div className="relative grid grid-cols-4 items-center">
-            {/* 弹簧滑动玻璃胶囊选中块 */}
             <span
               aria-hidden="true"
               className="ios-glass-pill pointer-events-none absolute inset-y-0 left-0 rounded-full transition-transform duration-350"
@@ -474,26 +538,32 @@ export function AppShell() {
                   type="button"
                   onClick={() => handleSelectTab(item.id)}
                   className={cn(
-                    'relative z-10 flex flex-col items-center justify-center gap-[2px] h-[50px] rounded-full cursor-pointer transition-all duration-200 active:scale-[0.92]',
+                    'group relative z-10 flex flex-col items-center justify-center gap-[2px] h-[50px] rounded-full cursor-pointer transition-all duration-200 active:scale-[0.9]',
                     active
                       ? 'text-[var(--ink-1)]'
                       : 'text-[var(--ink-2)]/75 hover:text-[var(--ink-1)]',
                   )}
                 >
-                  <div
-                    className={cn(
-                      'relative transition-transform duration-250',
-                      active ? 'scale-[1.06]' : 'scale-100',
-                    )}
+                  <MotionIcon
+                    burstKey={tabBursts[item.id]}
+                    variant={item.motion}
+                    showHalo={active}
                   >
-                    <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.15 : 1.65} />
-                    {item.id === 'sound' && soundEnabled && (
-                      <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />
-                    )}
-                    {item.id === 'focus' && timerRunning && activeTab !== 'focus' && (
-                      <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
-                    )}
-                  </div>
+                    <div
+                      className={cn(
+                        'relative transition-transform duration-250',
+                        active ? 'scale-[1.06]' : 'scale-100',
+                      )}
+                    >
+                      <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.15 : 1.65} />
+                      {item.id === 'sound' && soundEnabled && (
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />
+                      )}
+                      {item.id === 'focus' && timerRunning && activeTab !== 'focus' && (
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                      )}
+                    </div>
+                  </MotionIcon>
                   <span
                     className={cn(
                       'text-[10.5px] tracking-[-0.01em] leading-none',

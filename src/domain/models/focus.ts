@@ -10,6 +10,21 @@ export type AmbientBackdropMode = 'off' | 'subtle' | 'immersive';
 
 export type AmbientStyleId = 'silk' | 'glow';
 
+/** 交互微音效与钟磬提示音风格 */
+export type SoundProfileId = 'crystal' | 'mechanical' | 'zen';
+
+/** 导航栏布局位置 */
+export type NavPosition = 'auto' | 'bottom' | 'left' | 'top';
+
+/** 专注主页舞台构图模式 */
+export type FocusStageLayout = 'minimal' | 'split';
+
+/** 主题宝石强调色预设 */
+export type AccentPresetId = 'vermilion' | 'ocean' | 'emerald' | 'iris' | 'amber' | 'rose';
+
+/** 专注底部胶囊 Dock 可自选与排序的工具按钮 */
+export type DockItemId = 'sound' | 'clock' | 'breathe' | 'setup' | 'layout' | 'zen' | 'pip';
+
 export type ClockFaceId =
   | 'chronograph'
   | 'flip'

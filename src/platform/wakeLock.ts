@@ -1,16 +1,4 @@
-interface WakeLockSentinelLike {
-  released: boolean;
-  release: () => Promise<void>;
-  addEventListener: (event: 'release', handler: () => void) => void;
-}
-
-interface NavigatorWithWakeLock extends Navigator {
-  wakeLock?: {
-    request: (type: 'screen') => Promise<WakeLockSentinelLike>;
-  };
-}
-
-let activeSentinel: WakeLockSentinelLike | null = null;
+let activeSentinel: WakeLockSentinel | null = null;
 
 /**
  * 屏幕常亮适配层：
@@ -19,12 +7,11 @@ let activeSentinel: WakeLockSentinelLike | null = null;
  */
 export async function acquireWakeLock(): Promise<boolean> {
   if (typeof navigator === 'undefined') return false;
-  const nav = navigator as NavigatorWithWakeLock;
-  if (!nav.wakeLock) return false;
+  if (!navigator.wakeLock) return false;
   if (activeSentinel && !activeSentinel.released) return true;
 
   try {
-    const sentinel = await nav.wakeLock.request('screen');
+    const sentinel = await navigator.wakeLock.request('screen');
     sentinel.addEventListener('release', () => {
       if (activeSentinel === sentinel) {
         activeSentinel = null;

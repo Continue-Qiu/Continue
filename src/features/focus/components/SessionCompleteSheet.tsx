@@ -2,7 +2,6 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { FOCUS_TAGS } from '@/domain/constants/presets';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
-import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { Button } from '@/shared/components/Button';
 import { Sheet } from '@/shared/components/Sheet';
@@ -14,7 +13,6 @@ export function SessionCompleteSheet() {
   const pendingReview = useFocusStore((state) => state.pendingReview);
   const savePendingReview = useFocusStore((state) => state.savePendingReview);
   const discardPendingReview = useFocusStore((state) => state.discardPendingReview);
-  const autoStartBreak = useSettingsStore((state) => state.autoStartBreak);
   const pushToast = useToastStore((state) => state.push);
 
   const [rating, setRating] = useState(4);
@@ -118,7 +116,7 @@ export function SessionCompleteSheet() {
           <Button
             variant="primary"
             className="flex-1"
-            onClick={() => handleSave(true || autoStartBreak)}
+            onClick={() => handleSave(true)}
           >
             {pendingReview.nextPhase === 'longBreak' ? '记录并长休' : '记录并短休'}
           </Button>

@@ -1,5 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
 
 interface SheetProps {
@@ -11,6 +13,9 @@ interface SheetProps {
   className?: string;
 }
 
+/**
+ * iOS 液态玻璃浮层抽屉（高透空间背景模糊 + 双层折射边缘）
+ */
 export function Sheet({ open, onClose, title, subtitle, children, className }: SheetProps) {
   useEffect(() => {
     if (!open) return;
@@ -21,25 +26,25 @@ export function Sheet({ open, onClose, title, subtitle, children, className }: S
     return () => window.removeEventListener('keydown', handleKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="absolute inset-0 bg-black/52 transition-opacity"
+        className="absolute inset-0 bg-black/42 backdrop-blur-[4px] transition-opacity"
         onClick={onClose}
       />
       <div
         className={cn(
-          'sheet-enter relative z-10 w-full sm:max-w-[440px] surface-card sheet-surface rounded-t-2xl sm:rounded-2xl p-6 safe-bottom-pad max-h-[88dvh] calm-scroll',
+          'sheet-enter relative z-10 w-full sm:max-w-[460px] surface-card sheet-surface rounded-t-[28px] sm:rounded-[28px] p-6 safe-bottom-pad max-h-[88dvh] calm-scroll',
           className,
         )}
       >
-        <div className="sm:hidden mx-auto w-9 h-1 rounded-full bg-[var(--hairline-strong)] mb-4 -mt-2" />
+        <div className="sm:hidden mx-auto w-10 h-1 rounded-full bg-[var(--hairline-strong)] mb-4 -mt-2" />
         {(title || subtitle) && (
           <div className="flex items-start justify-between gap-4 mb-5">
             <div>
@@ -54,16 +59,20 @@ export function Sheet({ open, onClose, title, subtitle, children, className }: S
             </div>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                triggerTactile('detent');
+                onClose();
+              }}
               aria-label="关闭"
-              className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink-1)] hover:bg-[var(--surface-2)] cursor-pointer transition-colors"
+              className="group h-8 w-8 rounded-full surface-panel inline-flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink-1)] cursor-pointer transition-all active:scale-[0.88]"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
             </button>
           </div>
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

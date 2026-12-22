@@ -1,4 +1,12 @@
-import type { ClockFaceId, FocusModePreset, FocusTag, ThemeId } from '@/domain/models/focus';
+import type {
+  AccentPresetId,
+  ClockFaceId,
+  DockItemId,
+  FocusModePreset,
+  FocusTag,
+  SoundProfileId,
+  ThemeId,
+} from '@/domain/models/focus';
 import type { SoundChannelMeta, SoundLevels, SoundPreset } from '@/domain/models/soundscape';
 
 export const FOCUS_MODES: FocusModePreset[] = [
@@ -363,3 +371,116 @@ export const CLOCK_FACES: ClockFaceMeta[] = [
 ];
 
 export const MIN_RECORDABLE_FOCUS_SECONDS = 15;
+
+export interface AccentPresetMeta {
+  id: AccentPresetId;
+  name: string;
+  dark: string;
+  darkHover: string;
+  light: string;
+  lightHover: string;
+  ink: string;
+}
+
+export const ACCENT_PRESETS: AccentPresetMeta[] = [
+  {
+    id: 'vermilion',
+    name: '朱砂',
+    dark: '#E55B34',
+    darkHover: '#F06B45',
+    light: '#C94622',
+    lightHover: '#B53C1A',
+    ink: '#FAF7F2',
+  },
+  {
+    id: 'ocean',
+    name: '海盐青',
+    dark: '#2E98C4',
+    darkHover: '#3DA9D6',
+    light: '#1E789E',
+    lightHover: '#176587',
+    ink: '#FAF7F2',
+  },
+  {
+    id: 'emerald',
+    name: '松石绿',
+    dark: '#38A67D',
+    darkHover: '#46B88E',
+    light: '#247D5B',
+    lightHover: '#1D684B',
+    ink: '#FAF7F2',
+  },
+  {
+    id: 'iris',
+    name: '极光紫',
+    dark: '#8B64E8',
+    darkHover: '#9B77F2',
+    light: '#6B45C7',
+    lightHover: '#5A37B0',
+    ink: '#FAF7F2',
+  },
+  {
+    id: 'amber',
+    name: '琥珀金',
+    dark: '#D89634',
+    darkHover: '#E4A446',
+    light: '#B5761A',
+    lightHover: '#9B6313',
+    ink: '#15130E',
+  },
+  {
+    id: 'rose',
+    name: '暮云粉',
+    dark: '#D95B7A',
+    darkHover: '#E56C8A',
+    light: '#B83E5D',
+    lightHover: '#A1324E',
+    ink: '#FAF7F2',
+  },
+];
+
+export interface SoundProfileMeta {
+  id: SoundProfileId;
+  name: string;
+  english: string;
+  description: string;
+}
+
+export const SOUND_PROFILES: SoundProfileMeta[] = [
+  {
+    id: 'crystal',
+    name: '液态琉璃',
+    english: 'Liquid Crystal',
+    description: '清透玻璃水滴泛音与水晶颂钵立体声谐振',
+  },
+  {
+    id: 'mechanical',
+    name: '精密机械',
+    english: 'Horology',
+    description: '腕表擒纵棘轮微响与暖音钟琴和弦',
+  },
+  {
+    id: 'zen',
+    name: '木鱼颂钵',
+    english: 'Zen Bowl',
+    description: '温润紫檀木轻叩与藏式铜钵自然拍频余韵',
+  },
+];
+
+export interface DockItemMeta {
+  id: DockItemId;
+  label: string;
+  description: string;
+}
+
+export const DOCK_ITEM_CATALOG: DockItemMeta[] = [
+  { id: 'sound', label: '声景', description: '快速打开场景与主页动态背景抽屉' },
+  { id: 'clock', label: '表盘', description: '6 款工业与极简钟表样式速切' },
+  { id: 'breathe', label: '呼吸', description: '方块 4-4-4-4 与 4-7-8 呼吸引导' },
+  { id: 'setup', label: '专注设定', description: '切换番茄/正计时模式、分类与意图' },
+  { id: 'layout', label: '布局工坊', description: '自定义导航位置、玻璃通透度与表盘缩放' },
+  { id: 'zen', label: '纯粹沉浸', description: '一键隐藏全部外围控件进入无扰状态' },
+  { id: 'pip', label: '悬浮小窗', description: '桌面浏览器置顶迷你计时小窗' },
+];
+
+export const DEFAULT_DOCK_ITEMS: DockItemId[] = ['sound', 'clock', 'breathe', 'setup', 'layout'];

@@ -9,5 +9,7 @@ android/keystore.properties
 android/local.properties
 *.jks
 *.keystore
-releases
+# Release binaries stay local; versioned release notes are tracked below.
+releases/*.apk
+releases/*.sha256.txt
 src-tauri/target

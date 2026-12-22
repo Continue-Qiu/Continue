@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 type ButtonVariant = 'primary' | 'secondary' | 'subtle' | 'ghost' | 'danger';
@@ -10,39 +10,54 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
+/**
+ * iOS 液态玻璃触感按钮（内置按压弹性压缩与释放回弹动效）
+ */
 export function Button({
   variant = 'secondary',
   size = 'md',
   className,
   children,
   type = 'button',
+  onClick,
   ...rest
 }: ButtonProps) {
+  const [reboundKey, setReboundKey] = useState(0);
+
   const variantClasses: Record<ButtonVariant, string> = {
     primary:
-      'bg-[var(--accent)] text-[var(--accent-ink)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(0,0,0,0.28)] hover:bg-[var(--accent-hover)] active:translate-y-[1px] active:scale-[0.985]',
+      'bg-[var(--accent)] text-[var(--accent-ink)] font-medium border border-white/20 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.34),0_10px_24px_-8px_var(--accent),0_2px_6px_rgba(0,0,0,0.22)] hover:bg-[var(--accent-hover)]',
     secondary:
-      'bg-[var(--surface-2)] text-[var(--ink-1)] border border-[var(--hairline-strong)] shadow-[inset_0_1px_0_var(--specular)] hover:bg-[var(--surface-3)] active:translate-y-[1px] active:scale-[0.985]',
+      'surface-panel text-[var(--ink-1)] hover:brightness-110',
     subtle:
-      'bg-[var(--surface-1)] text-[var(--ink-2)] border border-[var(--hairline)] hover:text-[var(--ink-1)] hover:border-[var(--hairline-strong)] active:translate-y-[1px]',
+      'surface-card text-[var(--ink-2)] hover:text-[var(--ink-1)]',
     ghost:
-      'bg-transparent text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-[var(--surface-2)] active:scale-[0.98]',
+      'bg-transparent text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-white/8',
     danger:
-      'bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/25 hover:brightness-110 active:translate-y-[1px]',
+      'bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/30 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] hover:brightness-110',
   };
 
   const sizeClasses: Record<ButtonSize, string> = {
-    sm: 'h-8 px-3 text-xs rounded-lg',
-    md: 'min-h-[42px] px-4.5 text-sm rounded-xl',
+    sm: 'h-8 px-3.5 text-xs rounded-full',
+    md: 'min-h-[42px] px-5 text-sm rounded-2xl',
     lg: 'min-h-[48px] px-7 text-sm rounded-full',
     icon: 'h-11 w-11 rounded-full p-0',
+  };
+
+  const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
+    setReboundKey((n) => n + 1);
+    onClick?.(event);
   };
 
   return (
     <button
       type={type}
+      onClick={handleClick}
+      data-rebound={reboundKey > 0 ? 'true' : undefined}
+      key={reboundKey > 0 ? undefined : undefined}
       className={cn(
-        'inline-flex items-center justify-center gap-2 cursor-pointer select-none transition-all duration-150 ease-out disabled:opacity-40 disabled:pointer-events-none',
+        'group relative inline-flex items-center justify-center gap-2 cursor-pointer select-none transition-all duration-200 ease-out active:scale-[0.93] disabled:opacity-40 disabled:pointer-events-none',
+        reboundKey > 0 && 'btn-rebound',
         variantClasses[variant],
         sizeClasses[size],
         className,

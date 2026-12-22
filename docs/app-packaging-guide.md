@@ -1,108 +1,176 @@
-# Continue 部署与跨端 App 封装指南
+# Continue 部署与发布指南
 
-本项目在架构设计阶段已完整预留 **PWA 部署**、**Capacitor 移动 App（Android / iOS）** 以及 **Tauri 桌面 App（Windows / macOS）** 三条发布路径，均直接复用 `npm run build` 生成的 `dist/` 目录，无需重写业务代码。
+> 适用版本：v1.3.0
+> 范围：Web / PWA 静态部署、Capacitor 7 Android 正式签名 APK、GitHub Release 发布。iOS 与 Tauri 桌面仍为后续可选方向，当前仓库未提供已交付工程或安装包。
 
----
+## 1. 环境与质量门槛
 
-## 一、腾讯云上海服务器（宝塔面板 + Nginx）部署
+| 工具 | 版本要求 | 用途 |
+| :--- | :--- | :--- |
+| Node.js / npm | Node.js 22 与配套 npm | 类型、测试、Vite/PWA 构建、Capacitor CLI |
+| JDK | 21 | Gradle 与 APK 签名工具 |
+| Android SDK | Platform 35、Build-Tools 35.0.0 | 编译、打包、aapt2/apksigner 核验 |
+| Git | 2.x | 版本管理与 GitHub 推送 |
 
-基于实地调研，腾讯云服务器（`124.220.160.104`）已安装 **宝塔面板 + Nginx `1.30.8`** 且完全空载，可直接托管构建产物。
+在仓库根目录执行：
 
-### 1.1 本地构建生产包
-
-```powershell
-# 确保当前会话可使用本地 Node 22
-$env:PATH = "C:\Users\X2248\.workbuddy\binaries\node\versions\22.23.4-6;$env:PATH"
-npm run typecheck
+```bash
+npm ci
+npm run typecheck   # 直接检查 tsconfig.app.json
+npm run lint
 npm test
 npm run build
 ```
 
-构建完成后，产物位于 `dist/`（含 `index.html`、`manifest.webmanifest`、`sw.js` 及静态资源）。
+四项均需成功；不要只看 `vite build` 的退出码，它本身不执行 TypeScript 类型检查。脚本与覆盖范围见 [package.json](../package.json) 和 [项目报告](server-and-project-research-report.md)。
 
-### 1.2 上传至服务器并配置 Nginx
+## 2. Web / PWA 部署
 
-1. 登录宝塔面板 → **网站** → **添加站点**：
-   - 填写你的域名（若暂无域名，可先填写 `124.220.160.104` 做 HTTP 演示，但 PWA 离线安装与系统通知需要 HTTPS）。
-   - 根目录设置为：`/www/wwwroot/continue`。
-   - PHP 版本选择：**纯静态**。
-2. 将本地 `dist/` 目录中的**全部内容**上传至 `/www/wwwroot/continue/`。
-3. 在站点设置 → **配置文件** 中，参考仓库模板 [`deploy/nginx/continue.conf`](../deploy/nginx/continue.conf) 配置：
-   - SPA 路由回退：`try_files $uri $uri/ /index.html;`
-   - `index.html` 与 `sw.js` 禁用强缓存（保证用户及时拿到新版本）
-   - `/assets/` 开启 1 年不可变缓存与 gzip 压缩
-   - 配置安全响应头（`X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy`）
-4. 在站点设置 → **SSL** 中申请 Let's Encrypt 免费证书并开启“强制 HTTPS”。
-
----
-
-## 二、封装为 Android / iOS App（推荐：Capacitor）
-
-仓库根目录已预置 [`capacitor.config.ts`](../capacitor.config.ts)（`appId: app.continue.focus`、`appName: Continue`、`webDir: dist`）。
-
-### 2.1 安装 Capacitor 依赖并添加平台
-
-```bash
-npm install @capacitor/core @capacitor/cli
-npm install @capacitor/app @capacitor/haptics @capacitor/status-bar @capacitor/local-notifications @capacitor-community/keep-awake
-
-# 生成原生工程（仅首次执行）
-npx cap add android
-# macOS 环境可执行：
-npx cap add ios
-```
-
-### 2.2 同步前端产物到原生工程
-
-每次更新前端代码后执行：
+### 2.1 生成生产包
 
 ```bash
 npm run build
-npx cap sync
+npm run preview   # 本地检查 dist/，默认 http://127.0.0.1:4173
 ```
 
-### 2.3 原生插件替换接缝
+输出到 `dist/`：入口 `index.html`、哈希静态资源、`manifest.webmanifest`、`registerSW.js`、`sw.js`、Workbox 运行时与图标。`dist/` 为忽略项，不应提交进 Git。
 
-由于所有宿主调用均已收口在 `src/platform/`，只需按文件替换内部实现即可获得完整原生体验：
+### 2.2 静态服务器与 HTTPS
 
-| 文件 | 替换目标 |
+Continue 不需要 Node 服务运行，只需将 `dist/` 内容托管到支持 HTTPS 的静态站点或 CDN。PWA 的 Service Worker、离线安装、系统通知、Screen Wake Lock 与 Media Session 行为在安全上下文（HTTPS 或 localhost）才可靠。
+
+仓库提供 [Nginx 站点模板](../deploy/nginx/continue.conf)：
+
+1. 将 `server_name continue.example.com;` 替换为你的实际域名，将 `root` 调整为站点目录。
+2. 启用 TLS（如 Let's Encrypt），将 HTTP 跳转到 HTTPS。
+3. 入口 HTML、`sw.js`、`registerSW.js`、Manifest 使用 `no-cache`/`no-store`；哈希 `assets/` 可长期 `immutable` 缓存。
+4. 原样保留或按需调整安全响应头与 gzip。修改后运行 `nginx -t` 再 reload。
+5. 打开站点验证首屏、刷新、断网重载（已访问资源）、安装为 PWA 与权限提示。
+
+> 不要把服务器私钥、面板密码、真实主机巡检信息写入仓库或展示页面。公开文档使用域名占位符即可。
+
+## 3. Android 正式签名包
+
+### 3.1 工程配置
+
+| 配置 | v1.3.0 值 |
 | :--- | :--- |
-| `src/platform/haptics.ts` | 调用 `Haptics.impact()` / `Haptics.notification()` |
-| `src/platform/wakeLock.ts` | 调用 `KeepAwake.keepAwake()` / `KeepAwake.allowSleep()` |
-| `src/platform/notifications.ts` | 调用 `LocalNotifications.schedule()`（锁屏也可准时响铃） |
-| `src/platform/lifecycle.ts` | 补充 `CapApp.addListener('appStateChange', ...)` 与 Android 返回键处理 |
+| `capacitor.config.ts` | `appId: com.continuefocus.app`、`appName: Continue`、`webDir: dist`、`androidScheme: https` |
+| applicationId / namespace | `com.continuefocus.app` |
+| versionName / versionCode | `1.3.0` / `5` |
+| compileSdk / targetSdk / minSdk | 35 / 35 / 23 |
+| 已接入原生插件 | `@capacitor/app`、`@capacitor/haptics`、`@capacitor/local-notifications`、`@capacitor/status-bar` |
 
-### 2.4 生成安装包
+Android 工程、Gradle Wrapper 与必要原生资源已在仓库中，无需重新 `cap add android`。版本发布时同步更新 `package.json`、`android/app/build.gradle`、README 与发布说明，并保持 `package-lock.json` 根版本一致。
 
-- **Android**：`npx cap open android` → 在 Android Studio 中构建 APK / AAB（或执行 `cd android && ./gradlew assembleDebug`）。
-- **iOS（需 macOS + Xcode）**：`npx cap open ios` → 配置 Signing Team 后 Archive 发布。
-- **App 图标与启动页**：安装 `@capacitor/assets`，基于 `public/icons/icon.svg` 自动生成全尺寸启动图与圆角图标。
+### 3.2 签名准备（仅发布者持有）
 
----
+`android/app/build.gradle` 在 `android/keystore.properties` 存在时启用 release 签名。该文件与密钥库均被忽略，不能提交、上传为 Release 附件或发到 Issue。
 
-## 三、封装为桌面端 App（可选：Tauri 2）
+```properties
+storeFile=<keystore.jks 的路径>
+storePassword=<密钥库口令>
+keyAlias=<发布密钥别名>
+keyPassword=<密钥口令>
+```
 
-如果未来希望制作超轻量（< 10MB）且支持“置顶迷你窗”的 Windows / macOS 桌面软件：
+首次创建发布密钥示例（在安全终端执行，不要将真实口令写进脚本历史）：
 
 ```bash
-npm install -D @tauri-apps/cli
-npx tauri init
-# 初始化时配置：
-# - webDir: ../dist
-# - devUrl: http://localhost:5173
-# - beforeBuildCommand: npm run build
-# - beforeDevCommand: npm run dev
-
-# 启动桌面开发环境 / 构建安装包
-npx tauri dev
-npx tauri build
+keytool -genkeypair -v -keystore continue-release.jks -alias continue-release -keyalg RSA -keysize 4096 -validity 10000
 ```
 
----
+- 将密钥库放在仓库外或已被忽略的安全位置；`storeFile` 可使用绝对路径或相对 Android 应用模块的路径。
+- 将 `android/keystore.properties` 放在 [build.gradle](../android/app/build.gradle) 读取的 `android/` 目录。
+- 备份密钥与口令。更换签名密钥会导致已安装用户无法直接覆盖升级。
+- 官方发布沿用同一发布密钥；如果密钥丢失或变化，必须明确告知用户并说明迁移方式，不能仅重算哈希掩盖签名变化。
 
-## 四、App 上架前检查清单
+### 3.3 同步并构建
 
-- [ ] 将 `public/icons/icon.svg` 渲染为 `192x192` 与 `512x512` PNG（兼容部分旧版 Android 启动器与 iOS 主屏幕图标）。
-- [ ] 在真实手机上验证专注中切后台 5 分钟后恢复，计时零漂移。
-- [ ] 验证安全区（顶部刘海、底部手势条）无遮挡。
-- [ ] 验证无网络飞行模式下仍可启动应用、播放离线声景并保存记录。
+每次 Web 源码变化并产出新 `dist/` 后：
+
+```powershell
+npm run build
+npx cap sync android
+Set-Location android
+.\gradlew.bat clean assembleRelease
+```
+
+Linux/macOS 将 `.\gradlew.bat` 替换为 `./gradlew`。`clean` 让 Capacitor 同步后的静态资源完整进入新包，避免旧散列文件残留。
+
+- Gradle 输出：`android/app/build/outputs/apk/release/app-release.apk`
+- 签名配置：`android/app/build.gradle` 中 `signingConfigs.release`
+- 路径兼容：仓库的 `android/gradle.properties` 已启用 `android.overridePathCheck=true`，允许在 Windows 的含中文目录名下构建；迁移到纯 ASCII 路径同样适用。
+- 若 `keystore.properties` 不存在，release 构建不会具备正式签名，不能作为发布包。
+
+### 3.4 发布前核验
+
+以下命令使用 PowerShell；将工具目录和 APK 路径替换为你的环境。签名验证需要 JDK 的 `java` 在 `PATH` 中或设置 `JAVA_HOME`。
+
+```powershell
+$apk = '.\android\app\build\outputs\apk\release\app-release.apk'
+$aapt2 = '<ANDROID_SDK>\build-tools\35.0.0\aapt2.exe'
+$apksigner = '<ANDROID_SDK>\build-tools\35.0.0\apksigner.bat'
+
+& $aapt2 dump badging $apk |
+  Select-String -Pattern '^package:|^application-label:|^sdkVersion:|^targetSdkVersion:'
+& $apksigner verify --verbose --print-certs $apk
+Get-FileHash $apk -Algorithm SHA256
+```
+
+必须确认：
+
+- [ ] `package: name='com.continuefocus.app'`，`versionName='1.3.0'`，`versionCode='5'`（随版本更新）。
+- [ ] 签名验证成功（至少 v1、v2；v3/v4 取决于工具链配置但不得为无效签名）。
+- [ ] 包内 `assets/public/index.html` 引用的 JS/CSS 哈希与最新 `dist/index.html` 一致；必要时解包 APK 或对照构建资源确认关键修复已进入包内。
+- [ ] 与上一次正式版使用同一发布证书；不要只比较新包与校验文件，否则“旧错误包 + 新哈希”仍会通过一致性检查。
+- [ ] 在真机上验证首次安装/覆盖安装、主页面、洞察页、声景播放、模式切换和离线启动。自动化冒烟不替代真机手测。
+
+### 3.5 整理本地发布物
+
+仓库的 `releases/` 只跟踪版本说明 Markdown；`.gitignore` 忽略 `releases/*.apk` 和 `releases/*.sha256.txt`，二进制通过 GitHub Release 附件分发。
+
+```powershell
+$version = '1.3.0'
+$apk = '.\android\app\build\outputs\apk\release\app-release.apk'
+$target = ".\releases\Continue-v$version-release.apk"
+Copy-Item -LiteralPath $apk -Destination $target -Force
+$hash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLower()
+$checksum = ".\releases\Continue-v$version-release.sha256.txt"
+"$hash  $(Split-Path -Leaf $target)" | Set-Content -LiteralPath $checksum -Encoding ascii -NoNewline
+Add-Content -LiteralPath $checksum -Value "`n" -NoNewline -Encoding ascii
+Get-Content -LiteralPath $checksum
+```
+
+Linux 可等价使用 `sha256sum Continue-v1.3.0-release.apk > Continue-v1.3.0-release.sha256.txt`。校验行应为 `<小写 SHA-256><两个空格><APK 文件名>`，并确认文件与 Gradle 输出字节一致。
+
+## 4. GitHub 发布
+
+1. 更新版本号、`releases/RELEASE_NOTES_v1.3.0.md`、README 与项目报告，确保 `git diff --check` 无空白错误，审查 `git status` 不包含密钥、APK、临时文件或个人数据。
+2. 运行第 1 节全部质量门槛；提交并推送到 `main`。推送 CI 应通过。
+3. 创建并推送版本标签（示例为带说明标签）：
+
+   ```bash
+   git tag -a v1.3.0 -m "Continue v1.3.0"
+   git push origin main
+   git push origin v1.3.0
+   ```
+
+4. 在 GitHub Releases 选择现有标签 `v1.3.0`，标题例如 `Continue v1.3.0 — 全局液态玻璃、布局工坊与空间声学重制`，正文使用对应版本说明并附仓库绝对链接。
+5. 上传且只上传最终签名 APK 与 `.sha256.txt` 作为附件。不要上传 `keystore.properties`、`.jks`、整份 `android/` 构建目录或包含本机路径的日志。
+6. 发布后重新下载附件核对大小与 SHA-256；在网页上核对 README 图片、内部链接、仓库简介、Topics 与 Release 最新标记。
+
+## 5. 仓库展示信息
+
+GitHub 的“关于”区域建议保持：
+
+- **Description**：产品定位、核心特色、支持平台，避免堆砌关键词。
+- **Topics**：`focus-timer`、`pomodoro`、`pomodoro-timer`、`productivity`、`pwa`、`capacitor`、`android`、`local-first`、`react`、`typescript`、`vite`、`web-audio`、`liquid-glass`。
+- **README**：首屏用真实产品截图与一句话价值主张；明确下载、功能、快速开始、验证方式、文档链接和当前交付边界。
+- 截图放在 `docs/screenshots/`，使用产品真实渲染；演示数据截图应明确标注。更新界面后同步重拍，避免“展示页描述超前于实际产品”。
+
+## 6. 后续封装路径（当前未交付）
+
+- **iOS**：需要 macOS、Xcode、Apple 签名与独立验证流程，当前仓库没有构建好的 IPA 或已验收的 iOS 工程。
+- **Tauri 2 桌面**：可作为未来单独工作项评估；届时在确认桌面壳、系统托盘/悬浮窗与跨平台签名后再写进正式下载说明。
+- **云端同步**：当前无账号与后端。如启动该方向，优先考虑本地可离线、端到端加密、导出可迁移；不要把增加云端依赖作为修复本地问题的前提。

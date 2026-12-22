@@ -1,12 +1,26 @@
-import { Check, Download, Minus, Plus, Trash2, Upload } from 'lucide-react';
+import {
+  Check,
+  Download,
+  LayoutGrid,
+  Minus,
+  Plus,
+  Trash2,
+  Upload,
+  Volume2,
+} from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
-import { CLOCK_FACES, THEMES } from '@/domain/constants/presets';
-import type { AmbientBackdropMode, AmbientStyleId } from '@/domain/models/focus';
+import { CLOCK_FACES, SOUND_PROFILES, THEMES } from '@/domain/constants/presets';
+import type { AmbientBackdropMode, AmbientStyleId, SoundProfileId } from '@/domain/models/focus';
 import { ClockFacePreview } from '@/features/focus/components/clocks/ClockStyleSheet';
+import { LayoutStudioSheet } from '@/features/focus/components/LayoutStudioSheet';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
-import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
+import {
+  extractPersistedSettings,
+  useSettingsStore,
+} from '@/features/settings/store/useSettingsStore';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
-import { triggerTactile } from '@/infrastructure/audio/tactileSound';
+import { playChime } from '@/infrastructure/audio/chimePlayer';
+import { playTactileSound, triggerTactile } from '@/infrastructure/audio/tactileSound';
 import {
   buildBackupPayload,
   clearAllStorage,
@@ -17,6 +31,7 @@ import {
 import { platform } from '@/platform';
 import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
+import { MotionIcon } from '@/shared/components/MotionIcon';
 import { SegmentedControl } from '@/shared/components/SegmentedControl';
 import { Sheet } from '@/shared/components/Sheet';
 import { useToastStore } from '@/shared/store/useToastStore';
@@ -44,23 +59,24 @@ function ToggleRow({
         role="switch"
         aria-checked={checked}
         onClick={() => {
-          triggerTactile('detent');
+          triggerTactile('toggle');
           onToggle();
         }}
         className={cn(
-          'relative h-6 w-11 rounded-full shrink-0 cursor-pointer border transition-colors duration-200',
+          'relative h-6 w-11 rounded-full shrink-0 cursor-pointer border transition-all duration-250 active:scale-92',
           checked
-            ? 'bg-[var(--accent)] border-[var(--accent)]'
-            : 'bg-[var(--surface-well)] border-[var(--hairline-strong)]',
+            ? 'bg-[var(--accent)] border-[var(--accent)] shadow-[0_0_12px_-3px_var(--accent)]'
+            : 'surface-well border-[var(--hairline-strong)]',
         )}
       >
         <span
           className={cn(
-            'absolute top-[2px] h-[18px] w-[18px] rounded-full shadow-sm transition-transform duration-200',
+            'absolute top-[2px] h-[18px] w-[18px] rounded-full shadow-sm transition-transform duration-250',
             checked
               ? 'translate-x-[21px] bg-[var(--accent-ink)]'
               : 'translate-x-[2px] bg-[var(--ink-2)]',
           )}
+          style={{ transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       </button>
     </div>
@@ -85,7 +101,7 @@ function StepperField({
   return (
     <div className="space-y-2">
       <div className="text-[11px] text-[var(--ink-3)]">{label}</div>
-      <div className="flex items-center justify-between h-10 px-1.5 rounded-xl surface-well">
+      <div className="flex items-center justify-between h-10 px-1.5 rounded-full surface-well">
         <button
           type="button"
           onClick={() => {
@@ -95,7 +111,7 @@ function StepperField({
             }
           }}
           aria-label={`减少${label}`}
-          className="h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-[var(--surface-2)] cursor-pointer transition-colors"
+          className="h-7 w-7 rounded-full inline-flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-white/10 cursor-pointer transition-all active:scale-88"
         >
           <Minus className="h-3.5 w-3.5" />
         </button>
@@ -112,7 +128,7 @@ function StepperField({
             }
           }}
           aria-label={`增加${label}`}
-          className="h-7 w-7 rounded-lg inline-flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-[var(--surface-2)] cursor-pointer transition-colors"
+          className="h-7 w-7 rounded-full inline-flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-white/10 cursor-pointer transition-all active:scale-88"
         >
           <Plus className="h-3.5 w-3.5" />
         </button>
@@ -124,14 +140,18 @@ function StepperField({
 export function SettingsView() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [layoutStudioOpen, setLayoutStudioOpen] = useState(false);
+  const [previewBursts, setPreviewBursts] = useState<Partial<Record<SoundProfileId, number>>>({});
 
   const theme = useSettingsStore((state) => state.theme);
   const clockFace = useSettingsStore((state) => state.clockFace);
   const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
   const ambientStyle = useSettingsStore((state) => state.ambientStyle);
+  const soundProfile = useSettingsStore((state) => state.soundProfile);
   const setClockFace = useSettingsStore((state) => state.setClockFace);
   const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
   const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
+  const setSoundProfile = useSettingsStore((state) => state.setSoundProfile);
   const customDurations = useSettingsStore((state) => state.customDurations);
   const autoStartBreak = useSettingsStore((state) => state.autoStartBreak);
   const autoStartNextFocus = useSettingsStore((state) => state.autoStartNextFocus);
@@ -169,19 +189,7 @@ export function SettingsView() {
     const settingsState = useSettingsStore.getState();
     const payload = buildBackupPayload({
       sessions,
-      settings: {
-        theme: settingsState.theme,
-        clockFace: settingsState.clockFace,
-        ambientBackdrop: settingsState.ambientBackdrop,
-        ambientStyle: settingsState.ambientStyle,
-        customDurations: settingsState.customDurations,
-        autoStartBreak: settingsState.autoStartBreak,
-        autoStartNextFocus: settingsState.autoStartNextFocus,
-        soundChimeEnabled: settingsState.soundChimeEnabled,
-        tactileSoundEnabled: settingsState.tactileSoundEnabled,
-        wakeLockEnabled: settingsState.wakeLockEnabled,
-        notificationsEnabled: settingsState.notificationsEnabled,
-      },
+      settings: extractPersistedSettings(settingsState),
       sound: {
         masterVolume: soundState.masterVolume,
         levels: soundState.levels,
@@ -230,6 +238,15 @@ export function SettingsView() {
     pushToast('已恢复初始状态', 'info');
   };
 
+  const handleSelectAndPreviewProfile = (id: SoundProfileId) => {
+    setSoundProfile(id);
+    setPreviewBursts((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+    playTactileSound('complete', id);
+    window.setTimeout(() => {
+      playChime('start', id);
+    }, 240);
+  };
+
   const envItems = [
     { label: '设备形态', value: platform.viewport.getFormFactorLabel(caps.formFactor), ok: true },
     {
@@ -247,19 +264,58 @@ export function SettingsView() {
 
   return (
     <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
-          设置
-        </h1>
-        <p className="text-xs text-[var(--ink-3)] mt-1">
-          本地优先存储，可随时导出 JSON 备份。
-        </p>
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
+            设置与个性化
+          </h1>
+          <p className="text-xs text-[var(--ink-3)] mt-1">
+            本地优先存储，所有布局、玻璃质感与声学参数均可自由定制并导出备份。
+          </p>
+        </div>
+
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            triggerTactile('toggle');
+            setLayoutStudioOpen(true);
+          }}
+        >
+          <LayoutGrid className="h-3.5 w-3.5" />
+          打开布局工坊
+        </Button>
       </div>
 
-      {/* 材质主题（带微缩界面示意图） */}
+      {/* 高自由度布局与液态玻璃定制入口卡 */}
+      <GlassCard
+        interactive
+        onClick={() => {
+          triggerTactile('toggle');
+          setLayoutStudioOpen(true);
+        }}
+        className="flex items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <span className="h-11 w-11 rounded-2xl surface-panel inline-flex items-center justify-center text-[var(--accent)] shrink-0">
+            <LayoutGrid className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-[var(--ink-1)]">
+              界面与液态玻璃布局工坊
+            </div>
+            <div className="text-xs text-[var(--ink-2)] mt-0.5 truncate">
+              自定义导航位置、分栏/极简舞台、表盘缩放、Dock 按钮排序、玻璃通透度与宝石强调色
+            </div>
+          </div>
+        </div>
+        <span className="text-xs font-medium text-[var(--accent)] shrink-0">定制 →</span>
+      </GlassCard>
+
+      {/* 材质主题 */}
       <section className="space-y-3">
         <div className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)] px-0.5">
-          外观材质
+          基底色彩主题
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {THEMES.map((item) => {
@@ -273,15 +329,14 @@ export function SettingsView() {
                   setTheme(item.id);
                 }}
                 className={cn(
-                  'rounded-2xl p-3 border text-left cursor-pointer transition-all',
+                  'rounded-[22px] p-3.5 text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]',
                   active
-                    ? 'bg-[var(--surface-2)] border-[var(--accent)]'
-                    : 'surface-card hover:border-[var(--hairline-strong)]',
+                    ? 'surface-card ring-1 ring-[var(--accent)] border-[var(--accent)]'
+                    : 'surface-card hover:brightness-105',
                 )}
               >
-                {/* 微缩表盘预览图 */}
                 <div
-                  className="h-20 rounded-xl border border-black/10 p-3 flex items-center justify-between mb-3"
+                  className="h-20 rounded-2xl border border-black/10 p-3 flex items-center justify-between mb-3"
                   style={{ backgroundColor: item.surface }}
                 >
                   <div className="space-y-1.5">
@@ -294,7 +349,7 @@ export function SettingsView() {
                       style={{ backgroundColor: item.ink }}
                     />
                     <span
-                      className="inline-block h-3 w-8 rounded-md mt-1"
+                      className="inline-block h-3 w-8 rounded-full mt-1"
                       style={{ backgroundColor: item.accent }}
                     />
                   </div>
@@ -314,12 +369,64 @@ export function SettingsView() {
 
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-sm font-medium text-[var(--ink-1)]">{item.name}</span>
+                    <span className="text-sm font-semibold text-[var(--ink-1)]">{item.name}</span>
                     <span className="text-[10px] text-[var(--ink-3)] ml-1.5">{item.english}</span>
                   </div>
                   {active && <Check className="h-4 w-4 text-[var(--accent)]" />}
                 </div>
                 <div className="text-[11px] text-[var(--ink-3)] mt-1">{item.description}</div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 声学反馈主题（三套精调微声学与提示音 + 即时试听） */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
+            交互与钟磬声学主题（点击即刻试听）
+          </span>
+          <span className="text-[11px] text-[var(--ink-3)]">纯 Web Audio 物理合成</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {SOUND_PROFILES.map((item) => {
+            const active = soundProfile === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectAndPreviewProfile(item.id)}
+                className={cn(
+                  'group rounded-[22px] p-4 text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.96]',
+                  active
+                    ? 'surface-card ring-1 ring-[var(--accent)] border-[var(--accent)]'
+                    : 'surface-card',
+                )}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="h-9 w-9 rounded-xl surface-panel inline-flex items-center justify-center text-[var(--accent)]">
+                    <MotionIcon burstKey={previewBursts[item.id]} variant="wave" showHalo>
+                      <Volume2 className="h-4 w-4" />
+                    </MotionIcon>
+                  </span>
+                  {active ? (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                      使用中
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-[var(--ink-3)] group-hover:text-[var(--ink-1)]">
+                      试听
+                    </span>
+                  )}
+                </div>
+                <div className="text-sm font-semibold text-[var(--ink-1)]">{item.name}</div>
+                <div className="text-[10px] font-mono text-[var(--ink-3)] mt-0.5">
+                  {item.english}
+                </div>
+                <div className="text-[11px] text-[var(--ink-2)] mt-1.5 leading-relaxed">
+                  {item.description}
+                </div>
               </button>
             );
           })}
@@ -375,7 +482,7 @@ export function SettingsView() {
           </span>
           <span className="text-[11px] text-[var(--ink-3)]">快捷键 C 快速轮换</span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {CLOCK_FACES.map((face) => {
             const active = clockFace === face.id;
             return (
@@ -387,17 +494,17 @@ export function SettingsView() {
                   setClockFace(face.id);
                 }}
                 className={cn(
-                  'rounded-2xl p-3 border text-left cursor-pointer transition-all',
+                  'rounded-[22px] p-3 text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]',
                   active
-                    ? 'bg-[var(--surface-2)] border-[var(--accent)]'
-                    : 'surface-card hover:border-[var(--hairline-strong)]',
+                    ? 'surface-card ring-1 ring-[var(--accent)] border-[var(--accent)]'
+                    : 'surface-card',
                 )}
               >
-                <div className="rounded-xl bg-[var(--surface-0)] border border-[var(--hairline)] px-2 py-2 mb-2.5">
+                <div className="rounded-2xl surface-well px-2 py-2 mb-2.5">
                   <ClockFacePreview id={face.id} active={active} />
                 </div>
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-medium text-[var(--ink-1)]">{face.name}</span>
+                  <span className="text-xs font-semibold text-[var(--ink-1)]">{face.name}</span>
                   {active && <Check className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />}
                 </div>
                 <div className="text-[10px] text-[var(--ink-3)] mt-0.5">{face.english}</div>
@@ -462,13 +569,13 @@ export function SettingsView() {
       <GlassCard className="p-0 overflow-hidden divide-y divide-[var(--hairline)]">
         <ToggleRow
           title="交互微音效"
-          description="拨动表盘、切换分段与勾选任务时的物理轻响"
+          description="拨动表盘、切换分段与点击图标时的声学回响"
           checked={tactileSoundEnabled}
           onToggle={() => toggleSetting('tactileSoundEnabled')}
         />
         <ToggleRow
           title="阶段提示音"
-          description="专注开始与结束时的温润泛音"
+          description="专注开始与结束时的空间钟磬泛音"
           checked={soundChimeEnabled}
           onToggle={() => toggleSetting('soundChimeEnabled')}
         />
@@ -480,7 +587,7 @@ export function SettingsView() {
         />
         <ToggleRow
           title="系统通知"
-          description="后台完成时推送提醒（需 HTTPS）"
+          description="后台完成时推送提醒（需 HTTPS 或原生权限）"
           checked={notificationsEnabled}
           onToggle={() => void handleToggleNotifications()}
         />
@@ -506,11 +613,7 @@ export function SettingsView() {
             <Download className="h-3.5 w-3.5" />
             导出 JSON
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
-          >
+          <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
             <Upload className="h-3.5 w-3.5" />
             导入恢复
           </Button>
@@ -572,7 +675,6 @@ export function SettingsView() {
         </div>
       </GlassCard>
 
-      {/* 应用内重置确认 Sheet（取代浏览器原生 window.confirm） */}
       <Sheet
         open={confirmResetOpen}
         onClose={() => setConfirmResetOpen(false)}
@@ -588,6 +690,8 @@ export function SettingsView() {
           </Button>
         </div>
       </Sheet>
+
+      <LayoutStudioSheet open={layoutStudioOpen} onClose={() => setLayoutStudioOpen(false)} />
     </div>
   );
 }

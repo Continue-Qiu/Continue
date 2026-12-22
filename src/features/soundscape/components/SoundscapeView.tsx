@@ -1,8 +1,10 @@
 import {
   AudioLines,
+  Check,
   CloudLightning,
   CloudRain,
   Coffee,
+  Droplets,
   Flame,
   Power,
   Radio,
@@ -10,10 +12,8 @@ import {
   Trees,
   VolumeX,
   Waves,
-  Droplets,
-  Check,
 } from 'lucide-react';
-import { useRef, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { SOUND_CHANNELS, SOUND_PRESETS } from '@/domain/constants/presets';
 import type { AmbientBackdropMode, AmbientStyleId } from '@/domain/models/focus';
 import type { SoundChannelId } from '@/domain/models/soundscape';
@@ -23,6 +23,11 @@ import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
+import {
+  MotionIcon,
+  type IconMotionVariant,
+  type LiveAmbientMotion,
+} from '@/shared/components/MotionIcon';
 import { SegmentedControl } from '@/shared/components/SegmentedControl';
 import { cn } from '@/shared/utils/cn';
 
@@ -37,6 +42,32 @@ const CHANNEL_ICON: Record<SoundChannelId, typeof CloudRain> = {
   stream: Droplets,
   brownNoise: AudioLines,
   binaural: Radio,
+};
+
+const CHANNEL_BURST: Record<SoundChannelId, IconMotionVariant> = {
+  rain: 'rise',
+  thunder: 'pop',
+  forest: 'swing',
+  ocean: 'wave',
+  fireplace: 'pop',
+  cafe: 'rise',
+  train: 'swing',
+  stream: 'wave',
+  brownNoise: 'wave',
+  binaural: 'pop',
+};
+
+const CHANNEL_LIVE_MOTION: Record<SoundChannelId, LiveAmbientMotion> = {
+  rain: 'bob',
+  thunder: 'flicker',
+  forest: 'sway',
+  ocean: 'sway',
+  fireplace: 'flicker',
+  cafe: 'pulse',
+  train: 'cadence',
+  stream: 'bob',
+  brownNoise: 'pulse',
+  binaural: 'pulse',
 };
 
 const BACKDROP_OPTIONS: Array<{ id: AmbientBackdropMode; label: string }> = [
@@ -59,6 +90,8 @@ function faderStyle(value: number, color = 'var(--accent)'): CSSProperties {
 
 export function SoundscapeView() {
   const savedChannelLevels = useRef<Partial<Record<SoundChannelId, number>>>({});
+  const [powerBurst, setPowerBurst] = useState(0);
+  const [channelBursts, setChannelBursts] = useState<Partial<Record<SoundChannelId, number>>>({});
 
   const theme = useSettingsStore((state) => state.theme);
   const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
@@ -77,9 +110,14 @@ export function SoundscapeView() {
 
   const isLight = theme === 'paper';
 
+  const bumpChannelBurst = (channelId: SoundChannelId) => {
+    setChannelBursts((prev) => ({ ...prev, [channelId]: (prev[channelId] ?? 0) + 1 }));
+  };
+
   const handleMuteToggle = (channelId: SoundChannelId) => {
     const current = levels[channelId];
-    triggerTactile('detent');
+    bumpChannelBurst(channelId);
+    triggerTactile('toggle');
     if (current > 0.01) {
       savedChannelLevels.current[channelId] = current;
       setChannelLevel(channelId, 0);
@@ -97,7 +135,7 @@ export function SoundscapeView() {
             声景与氛围
           </h1>
           <p className="text-xs text-[var(--ink-3)] mt-1">
-            10 轨立体声离线实时合成，切换场景联动模糊动态背景。
+            10 轨物理建模立体声空间混响实时合成，零外部音频依赖。
           </p>
         </div>
 
@@ -105,11 +143,14 @@ export function SoundscapeView() {
           variant={enabled ? 'primary' : 'secondary'}
           size="sm"
           onClick={() => {
+            setPowerBurst((n) => n + 1);
             triggerTactile('press');
             void toggleEnabled();
           }}
         >
-          <Power className="h-3.5 w-3.5" />
+          <MotionIcon burstKey={powerBurst} variant="pop">
+            <Power className="h-3.5 w-3.5" />
+          </MotionIcon>
           {enabled ? '输出开' : '开启输出'}
         </Button>
       </div>
@@ -118,22 +159,33 @@ export function SoundscapeView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         <GlassCard className="lg:col-span-7 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex items-center gap-3.5 shrink-0 min-w-[136px]">
-            <div className="h-9 w-9 rounded-lg surface-well flex items-end justify-center gap-[3px] pb-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPowerBurst((n) => n + 1);
+                triggerTactile('toggle');
+                void toggleEnabled();
+              }}
+              aria-label={enabled ? '静音主输出' : '开启主输出'}
+              className="group h-10 w-10 rounded-2xl surface-panel flex items-end justify-center gap-[3px] pb-2.5 cursor-pointer transition-transform active:scale-90"
+            >
               {[0, 1, 2, 3].map((idx) => (
                 <span
                   key={idx}
                   className={cn(
                     'w-[2.5px] rounded-full transition-colors',
-                    enabled ? 'h-4 bg-[var(--accent-break)] animate-level' : 'h-1.5 bg-[var(--ink-3)]/50',
+                    enabled
+                      ? 'h-4 bg-[var(--accent-break)] animate-level'
+                      : 'h-1.5 bg-[var(--ink-3)]/50',
                   )}
                   style={{ animationDelay: `${idx * 0.17}s` }}
                 />
               ))}
-            </div>
+            </button>
             <div>
-              <div className="text-xs font-medium text-[var(--ink-1)]">主输出</div>
+              <div className="text-xs font-medium text-[var(--ink-1)]">主空间输出</div>
               <div className="text-[11px] text-[var(--ink-3)] tabular-nums mt-0.5">
-                {enabled ? `${Math.round(masterVolume * 100)}%` : '静音待机'}
+                {enabled ? `${Math.round(masterVolume * 100)}% · 立体声混响` : '静音待机'}
               </div>
             </div>
           </div>
@@ -200,27 +252,26 @@ export function SoundscapeView() {
                   void applyPreset(preset.id);
                 }}
                 className={cn(
-                  'group relative h-[150px] sm:h-[168px] rounded-2xl overflow-hidden border text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.985]',
+                  'group relative h-[150px] sm:h-[168px] rounded-[22px] overflow-hidden border text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.96]',
                   active
-                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/45 shadow-[0_16px_38px_-12px_rgba(0,0,0,0.55)]'
-                    : 'border-white/10 hover:border-white/22 shadow-[0_10px_26px_-14px_rgba(0,0,0,0.45)]',
+                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/50 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.58)]'
+                    : 'border-white/14 hover:border-white/26 shadow-[0_12px_28px_-14px_rgba(0,0,0,0.45)]',
                   isLight && !active && 'border-black/10 hover:border-black/20',
                 )}
               >
                 <SceneArt preset={preset} isLight={isLight} active={active} className="h-full w-full">
                   <div className="h-full p-3.5 sm:p-4 flex flex-col justify-between">
-                    {/* 顶部英文微标与激活态徽章 */}
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={cn(
                           'text-[9.5px] font-mono tracking-[0.16em] uppercase truncate',
-                          isLight ? 'text-[#231e18]/70' : 'text-white/72',
+                          isLight ? 'text-[#231e18]/70' : 'text-white/74',
                         )}
                       >
                         {preset.english}
                       </span>
                       {active ? (
-                        <span className="h-5 w-5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] inline-flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.35)] shrink-0">
+                        <span className="icon-burst-pop h-5 w-5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] inline-flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.35)] shrink-0">
                           <Check className="h-3 w-3 stroke-[3]" />
                         </span>
                       ) : preset.isSilent ? (
@@ -233,7 +284,6 @@ export function SoundscapeView() {
                       ) : null}
                     </div>
 
-                    {/* 底部悬浮文字与微缩配方柱（流体直接穿透在文字下方流动，无硬切黑底） */}
                     <div className="space-y-1">
                       <div className="flex items-end justify-between gap-2">
                         <span
@@ -246,7 +296,10 @@ export function SoundscapeView() {
                         </span>
 
                         {!preset.isSilent && (
-                          <span className="inline-flex items-end gap-[2px] h-3.5 shrink-0 pb-0.5" aria-hidden="true">
+                          <span
+                            className="inline-flex items-end gap-[2px] h-3.5 shrink-0 pb-0.5"
+                            aria-hidden="true"
+                          >
                             {SOUND_CHANNELS.map((ch) => {
                               const v = preset.levels[ch.id];
                               return (
@@ -288,24 +341,24 @@ export function SoundscapeView() {
         </div>
       </section>
 
-      {/* 10 轨立体声通道混音 */}
+      {/* 10 轨立体声通道混音（带动态呼吸图标与弹簧按压回弹） */}
       <section className="space-y-3">
         <div className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)] px-0.5">
-          轨道混音 · {SOUND_CHANNELS.length} 轨
+          空间轨道混音 · {SOUND_CHANNELS.length} 轨
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           {SOUND_CHANNELS.map((channel) => {
             const Icon = CHANNEL_ICON[channel.id];
             const level = levels[channel.id];
             const isActive = level > 0.01;
+            const isPlaying = enabled && isActive;
+
             return (
               <GlassCard
                 key={channel.id}
                 className={cn(
-                  'p-4 flex items-center gap-3.5 transition-all',
-                  isActive && enabled
-                    ? 'border-[var(--accent)]/35'
-                    : 'hover:border-[var(--hairline-strong)]',
+                  'p-4 flex items-center gap-3.5 transition-all duration-250',
+                  isPlaying && 'ring-1 ring-[var(--accent)]/35',
                 )}
               >
                 <button
@@ -314,15 +367,22 @@ export function SoundscapeView() {
                   aria-label={isActive ? `静音 ${channel.name}` : `开启 ${channel.name}`}
                   title={isActive ? '点击快速静音' : '点击恢复音量'}
                   className={cn(
-                    'h-10 w-10 rounded-lg flex items-center justify-center shrink-0 border cursor-pointer transition-colors',
-                    isActive && enabled
-                      ? 'bg-[var(--accent-soft)] border-[var(--accent)]/35 text-[var(--accent)]'
+                    'group relative h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition-all duration-200 active:scale-[0.86]',
+                    isPlaying
+                      ? 'bg-[var(--accent-soft)] border border-[var(--accent)]/45 text-[var(--accent)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-6px_var(--accent)]'
                       : isActive
-                        ? 'bg-[var(--surface-2)] border-[var(--hairline-strong)] text-[var(--ink-1)]'
-                        : 'bg-[var(--surface-well)] border-[var(--hairline)] text-[var(--ink-3)] hover:text-[var(--ink-2)]',
+                        ? 'surface-panel text-[var(--ink-1)]'
+                        : 'surface-well text-[var(--ink-3)] hover:text-[var(--ink-1)]',
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <MotionIcon
+                    burstKey={channelBursts[channel.id]}
+                    variant={CHANNEL_BURST[channel.id]}
+                    liveMotion={isPlaying ? CHANNEL_LIVE_MOTION[channel.id] : 'none'}
+                    showHalo
+                  >
+                    <Icon className="h-[18px] w-[18px]" strokeWidth={isActive ? 2.1 : 1.7} />
+                  </MotionIcon>
                 </button>
 
                 <div className="flex-1 min-w-0">
@@ -340,7 +400,7 @@ export function SoundscapeView() {
                         {channel.subtitle}
                       </span>
                     </div>
-                    <span className="text-[11px] tabular-nums text-[var(--ink-2)] shrink-0">
+                    <span className="text-[11px] tabular-nums font-medium text-[var(--ink-2)] shrink-0">
                       {Math.round(level * 100)}%
                     </span>
                   </div>
@@ -351,10 +411,16 @@ export function SoundscapeView() {
                       max={1}
                       step={0.01}
                       value={level}
-                      onChange={(event) => setChannelLevel(channel.id, Number(event.target.value))}
+                      onChange={(event) => {
+                        const next = Number(event.target.value);
+                        if ((level <= 0.01 && next > 0.01) || (level > 0.01 && next <= 0.01)) {
+                          bumpChannelBurst(channel.id);
+                        }
+                        setChannelLevel(channel.id, next);
+                      }}
                       aria-label={`${channel.name} 音量`}
                       className="tactile-fader"
-                      style={faderStyle(level, enabled && isActive ? 'var(--accent)' : 'var(--ink-2)')}
+                      style={faderStyle(level, isPlaying ? 'var(--accent)' : 'var(--ink-2)')}
                     />
                   </div>
                 </div>

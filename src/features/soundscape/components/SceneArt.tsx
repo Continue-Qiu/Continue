@@ -199,7 +199,6 @@ export function SceneArt({ preset, isLight, active = false, className, children 
 
   useLayoutEffect(() => {
     paintAt(performance.now() * 0.001);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset.id, isLight]);
 
   useEffect(() => {
@@ -213,7 +212,6 @@ export function SceneArt({ preset, isLight, active = false, className, children 
     return subscribeTicker((nowSec) => {
       paintAt(nowSec);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fallbackBg = `rgb(${stops.primary[0]}, ${stops.primary[1]}, ${stops.primary[2]})`;

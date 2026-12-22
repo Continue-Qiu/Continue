@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { SOUND_PRESETS } from '@/domain/constants/presets';
 import type { AmbientBackdropMode, ThemeId, TimerPhase } from '@/domain/models/focus';
 import type { SoundTempo } from '@/domain/models/soundscape';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
@@ -288,7 +289,6 @@ function SilkBackdrop({
 
   useLayoutEffect(() => {
     paintStep(performance.now() * 0.001, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, theme]);
 
   useEffect(() => {
@@ -313,7 +313,6 @@ function SilkBackdrop({
     return () => {
       if (raf !== null) window.cancelAnimationFrame(raf);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
   const isLight = theme === 'paper';
@@ -404,7 +403,8 @@ export function AmbientCanvas() {
   const mode = useSettingsStore((state) => state.ambientBackdrop);
   const style = useSettingsStore((state) => state.ambientStyle);
   const theme = useSettingsStore((state) => state.theme);
-  const activePresetId = useSoundStore((state) => state.activePresetId);
+  const activePresetId =
+    useSoundStore((state) => state.activePresetId) ?? SOUND_PRESETS[0].id;
   const timerRunning = useFocusStore((state) => state.snapshot.status === 'running');
   const phase = useFocusStore((state) => state.snapshot.phase);
 

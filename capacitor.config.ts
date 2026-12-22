@@ -1,7 +1,6 @@
 /**
- * Capacitor 跨端原生封装预置配置
- * 后续执行 `npm install @capacitor/core @capacitor/cli && npx cap add android ios` 即可直接启用。
- * 为保持 Web 阶段零冗余依赖，此处使用兼容 CapacitorConfig 的轻量本地接口。
+ * Capacitor 跨端原生封装配置
+ * Android 工程与本配置对应的原生插件已随仓库交付；修改后执行 `npm run build && npx cap sync android`。
  */
 export interface ContinueCapacitorConfig {
   appId: string;

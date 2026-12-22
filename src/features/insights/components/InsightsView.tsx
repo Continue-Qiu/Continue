@@ -1,15 +1,16 @@
-import { Trash2 } from 'lucide-react';
+import { CalendarDays, Clock, Flame, Sparkles, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { FOCUS_TAGS } from '@/domain/constants/presets';
 import { calculateInsights } from '@/domain/engine/statsCalculator';
 import type { DailyMetric, HeatmapCell } from '@/domain/models/stats';
+import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { FocusHeatmap } from '@/features/insights/components/FocusHeatmap';
 import { WeeklyBarChart } from '@/features/insights/components/WeeklyBarChart';
-import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { generateDemoSessions } from '@/infrastructure/storage/localRepository';
 import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
+import { MotionIcon, type IconMotionVariant } from '@/shared/components/MotionIcon';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { formatMinutesCn, formatSessionTime } from '@/shared/utils/time';
 
@@ -21,6 +22,7 @@ export function InsightsView() {
 
   const [inspectedDay, setInspectedDay] = useState<DailyMetric | null>(null);
   const [inspectedCell, setInspectedCell] = useState<HeatmapCell | null>(null);
+  const [cardBursts, setCardBursts] = useState<Record<number, number>>({});
 
   const summary = useMemo(() => calculateInsights(sessions, new Date(), FOCUS_TAGS), [sessions]);
 
@@ -45,6 +47,49 @@ export function InsightsView() {
     });
   };
 
+  const statCards: Array<{
+    title: string;
+    value: string | number;
+    unit: string;
+    sub: string;
+    icon: typeof Clock;
+    motion: IconMotionVariant;
+  }> = [
+    {
+      title: '今日专注',
+      value: summary.todayMinutes,
+      unit: 'm',
+      sub: `${summary.todaySessions} 轮专注`,
+      icon: Clock,
+      motion: 'swing',
+    },
+    {
+      title: '近 7 日',
+      value:
+        summary.weekMinutes >= 60 ? (summary.weekMinutes / 60).toFixed(1) : summary.weekMinutes,
+      unit: summary.weekMinutes >= 60 ? 'h' : 'm',
+      sub: `${summary.weekSessions} 轮合计`,
+      icon: CalendarDays,
+      motion: 'rise',
+    },
+    {
+      title: '连续天数',
+      value: summary.currentStreak,
+      unit: 'd',
+      sub: `最长 ${summary.longestStreak} 天`,
+      icon: Flame,
+      motion: 'pop',
+    },
+    {
+      title: '平均投入度',
+      value: summary.averageRating ?? '—',
+      unit: summary.averageRating !== null ? '/5' : '',
+      sub: `总计 ${formatMinutesCn(summary.totalMinutes)}`,
+      icon: Sparkles,
+      motion: 'rotate',
+    },
+  ];
+
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -52,9 +97,7 @@ export function InsightsView() {
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
             洞察
           </h1>
-          <p className="text-xs text-[var(--ink-3)] mt-1">
-            所有统计均在本地实时计算。
-          </p>
+          <p className="text-xs text-[var(--ink-3)] mt-1">所有统计均在设备本地实时计算。</p>
         </div>
 
         {sessions.length === 0 && (
@@ -64,58 +107,39 @@ export function InsightsView() {
         )}
       </div>
 
-      {/* 印刷级核心数据条（单一大容器 + 细分割线） */}
-      <GlassCard className="p-0 overflow-hidden grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 divide-x divide-[var(--hairline)]">
-        <div className="p-4 sm:p-5">
-          <div className="text-[11px] text-[var(--ink-3)]">今日</div>
-          <div className="text-2xl sm:text-[28px] font-medium text-[var(--ink-1)] mt-1.5 tabular-nums leading-none">
-            {summary.todayMinutes}
-            <span className="text-xs font-normal text-[var(--ink-3)] ml-1">m</span>
-          </div>
-          <div className="text-[11px] text-[var(--ink-3)] mt-2 tabular-nums">
-            {summary.todaySessions} 轮专注
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5">
-          <div className="text-[11px] text-[var(--ink-3)]">近 7 日</div>
-          <div className="text-2xl sm:text-[28px] font-medium text-[var(--ink-1)] mt-1.5 tabular-nums leading-none">
-            {summary.weekMinutes >= 60
-              ? (summary.weekMinutes / 60).toFixed(1)
-              : summary.weekMinutes}
-            <span className="text-xs font-normal text-[var(--ink-3)] ml-1">
-              {summary.weekMinutes >= 60 ? 'h' : 'm'}
-            </span>
-          </div>
-          <div className="text-[11px] text-[var(--ink-3)] mt-2 tabular-nums">
-            {summary.weekSessions} 轮合计
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5">
-          <div className="text-[11px] text-[var(--ink-3)]">连续天数</div>
-          <div className="text-2xl sm:text-[28px] font-medium text-[var(--ink-1)] mt-1.5 tabular-nums leading-none">
-            {summary.currentStreak}
-            <span className="text-xs font-normal text-[var(--ink-3)] ml-1">d</span>
-          </div>
-          <div className="text-[11px] text-[var(--ink-3)] mt-2 tabular-nums">
-            最长 {summary.longestStreak} 天
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-5">
-          <div className="text-[11px] text-[var(--ink-3)]">平均投入度</div>
-          <div className="text-2xl sm:text-[28px] font-medium text-[var(--ink-1)] mt-1.5 tabular-nums leading-none">
-            {summary.averageRating ?? '—'}
-            {summary.averageRating !== null && (
-              <span className="text-xs font-normal text-[var(--ink-3)] ml-1">/5</span>
-            )}
-          </div>
-          <div className="text-[11px] text-[var(--ink-3)] mt-2 tabular-nums">
-            总计 {formatMinutesCn(summary.totalMinutes)}
-          </div>
-        </div>
-      </GlassCard>
+      {/* 4 张液态玻璃指标卡片（带图标微动效与弹性按压反馈） */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        {statCards.map((card, idx) => {
+          const Icon = card.icon;
+          return (
+            <GlassCard
+              key={card.title}
+              interactive
+              onClick={() => {
+                setCardBursts((prev) => ({ ...prev, [idx]: (prev[idx] ?? 0) + 1 }));
+                triggerTactile('detent');
+              }}
+              className="group p-4 sm:p-5 select-none"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[var(--ink-2)]">{card.title}</span>
+                <span className="h-8 w-8 rounded-xl surface-panel inline-flex items-center justify-center text-[var(--accent)]">
+                  <MotionIcon burstKey={cardBursts[idx]} variant={card.motion} showHalo>
+                    <Icon className="h-4 w-4" />
+                  </MotionIcon>
+                </span>
+              </div>
+              <div className="text-2xl sm:text-[28px] font-semibold text-[var(--ink-1)] mt-2.5 tabular-nums leading-none">
+                {card.value}
+                {card.unit && (
+                  <span className="text-xs font-normal text-[var(--ink-3)] ml-1">{card.unit}</span>
+                )}
+              </div>
+              <div className="text-[11px] text-[var(--ink-3)] mt-2 tabular-nums">{card.sub}</div>
+            </GlassCard>
+          );
+        })}
+      </div>
 
       {/* 图表区 */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -138,27 +162,27 @@ export function InsightsView() {
               暂无记录
             </div>
           ) : (
-            <div className="space-y-3.5">
-              {summary.tagStats.map((stat) => (
-                <div key={stat.tagId} className="space-y-1.5">
+            <div className="space-y-3">
+              {summary.tagStats.map((tag) => (
+                <div key={tag.tagId} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-2 text-[var(--ink-1)]">
                       <span
                         className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: stat.color }}
+                        style={{ backgroundColor: tag.color }}
                       />
-                      {stat.name}
+                      {tag.name}
                     </span>
-                    <span className="text-[var(--ink-3)] tabular-nums">
-                      {stat.minutes}m · {stat.percentage}%
+                    <span className="text-[var(--ink-2)] tabular-nums">
+                      {formatMinutesCn(tag.minutes)} · {tag.percentage}%
                     </span>
                   </div>
-                  <div className="h-1 w-full rounded-full bg-[var(--surface-3)] overflow-hidden">
+                  <div className="h-1.5 w-full rounded-full surface-well overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-500"
                       style={{
-                        width: `${Math.max(3, stat.percentage)}%`,
-                        backgroundColor: stat.color,
+                        width: `${Math.max(4, tag.percentage)}%`,
+                        backgroundColor: tag.color,
                       }}
                     />
                   </div>
@@ -169,71 +193,74 @@ export function InsightsView() {
         </GlassCard>
       </div>
 
-      {/* 12 周热力足迹 */}
+      {/* 12 周热力图 */}
       <GlassCard>
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <h2 className="text-sm font-medium text-[var(--ink-1)]">12 周足迹</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h2 className="text-sm font-medium text-[var(--ink-1)]">12 周专注节律</h2>
           <span className="text-[11px] text-[var(--ink-2)] tabular-nums">
             {inspectedCell
-              ? `${inspectedCell.dateKey} · ${inspectedCell.minutes} 分钟 · ${inspectedCell.sessions} 轮`
-              : '点击或悬停格子查看'}
+              ? `${inspectedCell.dateKey} · ${inspectedCell.minutes} 分钟`
+              : '点击任意方格查看当日时长'}
           </span>
         </div>
         <FocusHeatmap cells={summary.heatmapCells} onInspect={setInspectedCell} />
       </GlassCard>
 
-      {/* 历史流水 */}
+      {/* 最近记录 */}
       <GlassCard className="p-0 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[var(--hairline)] flex items-center justify-between">
-          <h2 className="text-sm font-medium text-[var(--ink-1)]">最近记录</h2>
-          <span className="text-[11px] text-[var(--ink-3)] tabular-nums">{sessions.length} 条</span>
+        <div className="px-5 py-4 border-b border-[var(--hairline)] flex items-center justify-between">
+          <h2 className="text-sm font-medium text-[var(--ink-1)]">最近专注记录</h2>
+          <span className="text-[11px] text-[var(--ink-3)] tabular-nums">
+            共 {sessions.length} 条
+          </span>
         </div>
 
         {sessions.length === 0 ? (
-          <div className="py-10 text-center text-xs text-[var(--ink-3)]">
-            完成第一轮专注后会显示在这里。
+          <div className="py-12 text-center text-xs text-[var(--ink-3)]">
+            完成第一轮专注后，记录将展示在这里。
           </div>
         ) : (
           <div className="divide-y divide-[var(--hairline)]">
-            {sessions.slice(0, 14).map((item) => {
-              const tag = FOCUS_TAGS.find((t) => t.id === item.tagId);
-              const mins = Math.max(1, Math.round(item.durationSec / 60));
+            {sessions.slice(0, 20).map((session) => {
+              const tag =
+                FOCUS_TAGS.find((item) => item.id === session.tagId) ?? FOCUS_TAGS[0];
+              const label = session.intention?.trim() || session.taskTitle || tag.name;
+              const mins = Math.max(1, Math.round(session.durationSec / 60));
+
               return (
                 <div
-                  key={item.id}
-                  className="px-5 py-3.5 flex items-start justify-between gap-3 hover:bg-[var(--surface-2)]/40 transition-colors group"
+                  key={session.id}
+                  className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-white/4 transition-colors"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
                       <span
                         className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: tag?.color ?? 'var(--ink-3)' }}
+                        style={{ backgroundColor: tag.color }}
                       />
-                      <span className="text-sm text-[var(--ink-1)] font-medium truncate">
-                        {item.intention ?? item.taskTitle ?? tag?.name ?? '自由专注'}
-                      </span>
-                      <span className="text-[11px] text-[var(--ink-3)] tabular-nums">
-                        {mins}m
+                      <span className="text-xs sm:text-sm font-medium text-[var(--ink-1)] truncate">
+                        {label}
                       </span>
                     </div>
-                    {item.note && (
-                      <p className="text-xs text-[var(--ink-2)] mt-1 pl-4 break-words">
-                        {item.note}
-                      </p>
-                    )}
-                    <div className="text-[11px] text-[var(--ink-3)] mt-1 pl-4 tabular-nums">
-                      {formatSessionTime(item.completedAt)}
-                      {typeof item.rating === 'number' && ` · 投入度 ${item.rating}/5`}
+                    <div className="text-[11px] text-[var(--ink-3)] mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span>{formatSessionTime(session.completedAt)}</span>
+                      {session.note && <span className="truncate max-w-[260px]">· {session.note}</span>}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteSession(item.id)}
-                    aria-label="删除记录"
-                    className="h-8 w-8 rounded-lg inline-flex items-center justify-center text-[var(--ink-3)] opacity-60 sm:opacity-0 group-hover:opacity-100 hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer transition-all shrink-0"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-xs font-medium tabular-nums text-[var(--ink-1)]">
+                      {mins}m
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSession(session.id)}
+                      aria-label="删除此记录"
+                      className="group h-8 w-8 rounded-full inline-flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer transition-all active:scale-90"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
