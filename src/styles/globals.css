@@ -1,0 +1,479 @@
+@import "tailwindcss";
+
+/* 精密器物美学 Design Tokens — Graphite / Alabaster / Moss */
+:root,
+[data-theme="obsidian"] {
+  --surface-0: #111110;
+  --surface-1: #181816;
+  --surface-2: #20201d;
+  --surface-3: #2a2a26;
+  --surface-well: #0d0d0c;
+  --hairline: rgba(242, 239, 233, 0.08);
+  --hairline-strong: rgba(242, 239, 233, 0.16);
+  --specular: rgba(255, 252, 245, 0.06);
+  --ink-1: #f2efe9;
+  --ink-2: #9e9b93;
+  --ink-3: #68655e;
+  --accent: #e55b34;
+  --accent-hover: #ee6a44;
+  --accent-soft: rgba(229, 91, 52, 0.13);
+  --accent-ink: #faf7f2;
+  --accent-break: #5ca07b;
+  --accent-break-soft: rgba(92, 160, 123, 0.14);
+  --danger: #d45d5d;
+  --danger-soft: rgba(212, 93, 93, 0.14);
+  --tick-inactive: rgba(242, 239, 233, 0.14);
+  --tick-major: rgba(242, 239, 233, 0.34);
+  --heat-0: rgba(242, 239, 233, 0.06);
+  --heat-1: rgba(229, 91, 52, 0.25);
+  --heat-2: rgba(229, 91, 52, 0.46);
+  --heat-3: rgba(229, 91, 52, 0.72);
+  --heat-4: #e55b34;
+  --shadow-card: 0 1px 0 rgba(255, 252, 245, 0.05) inset, 0 12px 30px rgba(0, 0, 0, 0.28);
+  --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 4px 12px rgba(0, 0, 0, 0.26);
+  --shadow-well: 0 2px 10px rgba(0, 0, 0, 0.42) inset, 0 1px 0 rgba(255, 252, 245, 0.04);
+  --grain-opacity: 0.028;
+}
+
+[data-theme="paper"] {
+  --surface-0: #f4f1ea;
+  --surface-1: #fcfbf8;
+  --surface-2: #eae5da;
+  --surface-3: #ded7c9;
+  --surface-well: #ebe6db;
+  --hairline: rgba(28, 27, 24, 0.085);
+  --hairline-strong: rgba(28, 27, 24, 0.18);
+  --specular: rgba(255, 255, 255, 0.85);
+  --ink-1: #1c1b18;
+  --ink-2: #5d5a52;
+  --ink-3: #8c877c;
+  --accent: #c94622;
+  --accent-hover: #b63d1b;
+  --accent-soft: rgba(201, 70, 34, 0.1);
+  --accent-ink: #fcfbf8;
+  --accent-break: #2e7858;
+  --accent-break-soft: rgba(46, 120, 88, 0.11);
+  --danger: #b83d3d;
+  --danger-soft: rgba(184, 61, 61, 0.1);
+  --tick-inactive: rgba(28, 27, 24, 0.13);
+  --tick-major: rgba(28, 27, 24, 0.34);
+  --heat-0: rgba(28, 27, 24, 0.065);
+  --heat-1: rgba(201, 70, 34, 0.22);
+  --heat-2: rgba(201, 70, 34, 0.44);
+  --heat-3: rgba(201, 70, 34, 0.7);
+  --heat-4: #c94622;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 6px 20px rgba(28, 27, 24, 0.055);
+  --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 2px 6px rgba(28, 27, 24, 0.07);
+  --shadow-well: 0 2px 8px rgba(28, 27, 24, 0.075) inset, 0 1px 0 rgba(255, 255, 255, 0.85);
+  --grain-opacity: 0.022;
+}
+
+[data-theme="forest"] {
+  --surface-0: #0e1311;
+  --surface-1: #151c19;
+  --surface-2: #1d2622;
+  --surface-3: #26312c;
+  --surface-well: #0a0e0c;
+  --hairline: rgba(236, 239, 233, 0.08);
+  --hairline-strong: rgba(236, 239, 233, 0.17);
+  --specular: rgba(236, 239, 233, 0.055);
+  --ink-1: #ecefe9;
+  --ink-2: #93a199;
+  --ink-3: #5e6d65;
+  --accent: #d69b4a;
+  --accent-hover: #e0a758;
+  --accent-soft: rgba(214, 155, 74, 0.13);
+  --accent-ink: #13110d;
+  --accent-break: #63b08d;
+  --accent-break-soft: rgba(99, 176, 141, 0.14);
+  --danger: #d46565;
+  --danger-soft: rgba(212, 101, 101, 0.14);
+  --tick-inactive: rgba(236, 239, 233, 0.14);
+  --tick-major: rgba(236, 239, 233, 0.34);
+  --heat-0: rgba(236, 239, 233, 0.06);
+  --heat-1: rgba(214, 155, 74, 0.24);
+  --heat-2: rgba(214, 155, 74, 0.45);
+  --heat-3: rgba(214, 155, 74, 0.7);
+  --heat-4: #d69b4a;
+  --shadow-card: 0 1px 0 rgba(236, 239, 233, 0.05) inset, 0 12px 30px rgba(0, 0, 0, 0.3);
+  --shadow-control: 0 1px 0 rgba(236, 239, 233, 0.07) inset, 0 4px 12px rgba(0, 0, 0, 0.28);
+  --shadow-well: 0 2px 10px rgba(0, 0, 0, 0.42) inset, 0 1px 0 rgba(236, 239, 233, 0.04);
+  --grain-opacity: 0.028;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    font-family:
+      "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background-color: var(--surface-0);
+    color: var(--ink-1);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    overflow: hidden;
+    transition: background-color 0.28s ease, color 0.28s ease;
+  }
+
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink-1);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.app-viewport {
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.safe-bottom {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+}
+
+/* 极细腻静态纸感颗粒纹理 — 打破纯色数字塑料感 */
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* 哑光实体材质层级 */
+.surface-card {
+  background-color: var(--surface-1);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-card);
+}
+
+.surface-panel {
+  background-color: var(--surface-2);
+  border: 1px solid var(--hairline);
+}
+
+.surface-well {
+  background-color: var(--surface-well);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-well);
+}
+
+/* 精致实体键帽 */
+.kbd-cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.35rem;
+  padding: 0 0.4rem;
+  border-radius: 0.35rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--ink-2);
+  background-color: var(--surface-1);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 1px 0 var(--hairline-strong);
+}
+
+/* 视图切换与弹窗物理动效 */
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-enter-mobile {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-enter-desktop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes colon-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.28;
+  }
+}
+
+@keyframes level-meter {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.view-enter {
+  animation: view-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sheet-enter {
+  animation: sheet-enter-mobile 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .sheet-enter {
+    animation: sheet-enter-desktop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+.toast-enter {
+  animation: toast-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.colon-blink {
+  animation: colon-pulse 1s ease-in-out infinite;
+}
+
+.animate-level {
+  animation: level-meter 1.15s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+/* 博朗风格填充轨道精密推子 */
+input[type="range"].tactile-fader {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--fader-color, var(--accent)) 0%,
+    var(--fader-color, var(--accent)) var(--fader-pct, 0%),
+    var(--surface-3) var(--fader-pct, 0%),
+    var(--surface-3) 100%
+  );
+}
+
+input[type="range"].tactile-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--ink-1);
+  border: 2px solid var(--surface-1);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+input[type="range"].tactile-fader::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+}
+
+input[type="range"].tactile-fader::-webkit-slider-thumb:active {
+  transform: scale(1.06);
+}
+
+input[type="range"].tactile-fader::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: var(--ink-1);
+  border: 2px solid var(--surface-1);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* 顺滑克制滚动条 */
+.calm-scroll {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+.calm-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.calm-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--surface-3);
+  border-radius: 9999px;
+}
+
+.calm-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 三端表盘流体尺寸工具类 */
+.dial-fluid {
+  width: clamp(228px, min(76vw, 44dvh), 360px);
+  height: clamp(228px, min(76vw, 44dvh), 360px);
+}
+
+.dial-landscape {
+  width: clamp(192px, 68dvh, 272px);
+  height: clamp(192px, 68dvh, 272px);
+}
+
+/* 触控端专项优化（安卓手机 / 平板） */
+.fader-hit-wrap {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+@media (pointer: coarse) {
+  input[type="range"].tactile-fader {
+    height: 6px;
+  }
+
+  input[type="range"].tactile-fader::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  input[type="range"].tactile-fader::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* 防止手机浏览器点击输入框时自动放大 */
+  input[type="text"],
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* 钟表切换与机械翻页 3D 动效 */
+@keyframes clock-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes flap-top-fold {
+  0% {
+    transform: rotateX(0deg);
+  }
+  100% {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes flap-bottom-unfold {
+  0% {
+    transform: rotateX(90deg);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+
+.clock-swap {
+  animation: clock-swap 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.flip-perspective {
+  perspective: 520px;
+}
+
+.flap-top-anim {
+  transform-origin: center bottom;
+  backface-visibility: hidden;
+  animation: flap-top-fold 0.14s cubic-bezier(0.4, 0, 0.8, 0.6) forwards;
+}
+
+.flap-bottom-anim {
+  transform-origin: center top;
+  backface-visibility: hidden;
+  transform: rotateX(90deg);
+  animation: flap-bottom-unfold 0.18s cubic-bezier(0.2, 0.8, 0.35, 1) 0.12s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter,
+  .sheet-enter,
+  .toast-enter,
+  .colon-blink,
+  .animate-level,
+  .clock-swap,
+  .flap-top-anim,
+  .flap-bottom-anim {
+    animation: none;
+  }
+}
