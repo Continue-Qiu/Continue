@@ -34,18 +34,29 @@ import { cn } from '@/shared/utils/cn';
 
 interface FocusViewProps {
   formFactor: DeviceFormFactor;
+  useBottomNav?: boolean;
 }
 
 const AUTO_HIDE_AFTER_START_MS = 2200;
 const AUTO_HIDE_AFTER_WAKE_MS = 4500;
 
-/** 各端为悬浮导航预留的上下留白（主画布已包含系统安全区） */
-const STAGE_PADDING: Record<DeviceFormFactor, { top: string; bottom: string }> = {
-  phone: { top: '56px', bottom: '80px' },
-  'phone-landscape': { top: '12px', bottom: '12px' },
-  tablet: { top: '26px', bottom: '36px' },
-  desktop: { top: '74px', bottom: '36px' },
-};
+function resolveStagePadding(
+  formFactor: DeviceFormFactor,
+  useBottomNav: boolean,
+): { top: string; bottom: string } {
+  if (useBottomNav) {
+    return formFactor === 'tablet'
+      ? { top: '62px', bottom: '104px' }
+      : { top: '54px', bottom: '92px' };
+  }
+  if (formFactor === 'phone-landscape') {
+    return { top: '12px', bottom: '12px' };
+  }
+  if (formFactor === 'tablet') {
+    return { top: '26px', bottom: '36px' };
+  }
+  return { top: '74px', bottom: '36px' };
+}
 
 interface DockButtonProps {
   label: string;
@@ -76,7 +87,7 @@ function DockButton({ label, title, icon, onClick, on, dot, className }: DockBut
   );
 }
 
-export function FocusView({ formFactor }: FocusViewProps) {
+export function FocusView({ formFactor, useBottomNav = false }: FocusViewProps) {
   const [breathingOpen, setBreathingOpen] = useState(false);
   const [clockPickerOpen, setClockPickerOpen] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
@@ -516,7 +527,7 @@ export function FocusView({ formFactor }: FocusViewProps) {
     );
   }
 
-  const padding = STAGE_PADDING[formFactor];
+  const padding = resolveStagePadding(formFactor, useBottomNav);
 
   return (
     <div {...interactionHandlers} className="flex h-full min-h-full w-full justify-center">

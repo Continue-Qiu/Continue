@@ -18,9 +18,8 @@
 - **三套哑光材质主题与全新纯白镂空品牌图标**：墨石 `Graphite`、素纸 `Alabaster`、松烟 `Moss`，自动同步 Android 原生状态栏配色与自适应图标（含 Android 13+ 单色主题图标）。
 - **物理微声学与触觉反馈**：拨盘棘轮 / 按键轻按 / 归位轻响 + 原生 `@capacitor/haptics` 马达震动；删除记录支持 Toast 一键「撤销」。
 - **三端深度自适应**：
-  - **安卓手机竖屏**：极简透明悬浮顶栏 + 底部安全区 Tab Bar（软键盘弹起自动避让）、Android 15 完整 Edge-to-Edge 安全区适配、返回手势优先退出沉浸/返回主页
-  - **安卓手机横屏**：左侧 Navigation Rail + 左右分栏桌面时钟模式
-  - **平板电脑**：Material 3 / iPadOS Navigation Rail + 双栏混音布局
+  - **手机竖屏 & 平板竖屏**：iOS 液态玻璃态离底悬浮胶囊底部导航（带弹簧滑动玻璃选中块与双层折射高光边，软键盘弹起自动避让）+ Android 15 完整 Edge-to-Edge 安全区适配
+  - **手机横屏 & 平板横屏**：左侧 Navigation Rail + 分栏沉浸布局
   - **电脑桌面**：顶部极简导航栏 + 弹簧滑动分段器 + 可折叠宽屏搭档栏 + 全套快捷键（`Space` / `↑↓` / `C` / `M` / `F` / `R` / `1–4` / `Esc`）
 - **本地优先存储与备份**：数据保存在设备本地，支持 JSON 备份导出与校验导入恢复（兼容旧版备份）。
 
@@ -36,7 +35,7 @@ App Shell (src/app)  →  Features (src/features)  →  Domain Engine (src/domai
 
 - 主导航（4 项）：`专注` · `声景` · `洞察` · `设置`
 - 包名：`com.continuefocus.app`
-- 版本：`v1.2.0` (`versionCode: 3`)
+- 版本：`v1.2.1` (`versionCode: 4`)
 - 原生插件：`@capacitor/app`、`@capacitor/haptics`、`@capacitor/status-bar`、`@capacitor/local-notifications`
 
 ## 文档与配置
@@ -66,4 +65,4 @@ cd android && ./gradlew assembleRelease
 
 ## 安装包下载
 
-已签名的正式版 Android 安装包可通过本仓库 **Releases** 页面下载（`Continue-v1.2.0-release.apk`，附 SHA-256 校验文件）。
+已签名的正式版 Android 安装包可通过本仓库 **Releases** 页面下载（`Continue-v1.2.1-release.apk`，附 SHA-256 校验文件）。

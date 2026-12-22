@@ -595,8 +595,8 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 
 /* 三端表盘流体尺寸 */
 .dial-fluid {
-  width: clamp(248px, min(82vw, 52dvh), 440px);
-  height: clamp(248px, min(82vw, 52dvh), 440px);
+  width: clamp(236px, min(80vw, 48dvh), 440px);
+  height: clamp(236px, min(80vw, 48dvh), 440px);
 }
 
 .dial-landscape {
@@ -774,4 +774,72 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   margin-left: -1.5px;
   border-radius: 9999px;
   background: currentColor;
+}
+
+/* ============================================================
+ * iOS 液态玻璃态悬浮底部导航胶囊（手机竖屏 + 平板竖屏）
+ * ============================================================ */
+.ios-glass-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(52, 52, 49, 0.48) 0%,
+    rgba(24, 24, 23, 0.58) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(32px) saturate(190%) brightness(1.06);
+  -webkit-backdrop-filter: blur(32px) saturate(190%) brightness(1.06);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.06),
+    0 18px 42px -10px rgba(0, 0, 0, 0.58),
+    0 4px 14px rgba(0, 0, 0, 0.26);
+}
+
+[data-theme='forest'] .ios-glass-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(38, 52, 46, 0.48) 0%,
+    rgba(16, 24, 21, 0.6) 100%
+  );
+}
+
+[data-theme='paper'] .ios-glass-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(245, 241, 234, 0.62) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(32px) saturate(185%) brightness(1.03);
+  -webkit-backdrop-filter: blur(32px) saturate(185%) brightness(1.03);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.96),
+    0 0 0 0.5px rgba(28, 27, 24, 0.08),
+    0 16px 38px -12px rgba(42, 35, 24, 0.22),
+    0 4px 12px rgba(42, 35, 24, 0.08);
+}
+
+/* 胶囊内部弹簧滑动液态玻璃选中块 */
+.ios-glass-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 3px 10px rgba(0, 0, 0, 0.24);
+}
+
+[data-theme='paper'] .ios-glass-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.8) 100%
+  );
+  border: 1px solid rgba(28, 27, 24, 0.07);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 3px 10px rgba(28, 27, 24, 0.09);
 }
