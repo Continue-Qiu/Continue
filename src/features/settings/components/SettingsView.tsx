@@ -1,16 +1,15 @@
 import { Check, Download, Minus, Plus, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { CLOCK_FACES, THEMES } from '@/domain/constants/presets';
+import type { AmbientBackdropMode } from '@/domain/models/focus';
 import { ClockFacePreview } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
-import { useTaskStore } from '@/features/tasks/store/useTaskStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import {
   buildBackupPayload,
   clearAllStorage,
-  createStarterTasks,
   downloadBackupFile,
   generateDemoSessions,
   parseBackupFile,
@@ -18,6 +17,7 @@ import {
 import { platform } from '@/platform';
 import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
+import { SegmentedControl } from '@/shared/components/SegmentedControl';
 import { Sheet } from '@/shared/components/Sheet';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { cn } from '@/shared/utils/cn';
@@ -127,7 +127,9 @@ export function SettingsView() {
 
   const theme = useSettingsStore((state) => state.theme);
   const clockFace = useSettingsStore((state) => state.clockFace);
+  const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
   const setClockFace = useSettingsStore((state) => state.setClockFace);
+  const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
   const customDurations = useSettingsStore((state) => state.customDurations);
   const autoStartBreak = useSettingsStore((state) => state.autoStartBreak);
   const autoStartNextFocus = useSettingsStore((state) => state.autoStartNextFocus);
@@ -144,8 +146,6 @@ export function SettingsView() {
   const syncCustomDurations = useFocusStore((state) => state.syncCustomDurations);
   const sessions = useFocusStore((state) => state.sessions);
   const replaceSessions = useFocusStore((state) => state.replaceSessions);
-  const tasks = useTaskStore((state) => state.tasks);
-  const replaceTasks = useTaskStore((state) => state.replaceTasks);
   const hydrateSound = useSoundStore((state) => state.hydrate);
   const resetSound = useSoundStore((state) => state.resetDefaults);
   const pushToast = useToastStore((state) => state.push);
@@ -167,10 +167,10 @@ export function SettingsView() {
     const settingsState = useSettingsStore.getState();
     const payload = buildBackupPayload({
       sessions,
-      tasks,
       settings: {
         theme: settingsState.theme,
         clockFace: settingsState.clockFace,
+        ambientBackdrop: settingsState.ambientBackdrop,
         customDurations: settingsState.customDurations,
         autoStartBreak: settingsState.autoStartBreak,
         autoStartNextFocus: settingsState.autoStartNextFocus,
@@ -202,7 +202,6 @@ export function SettingsView() {
         return;
       }
       replaceSessions(parsed.sessions);
-      replaceTasks(parsed.tasks);
       if (parsed.settings && typeof parsed.settings === 'object') {
         hydrateSettings(parsed.settings as Parameters<typeof hydrateSettings>[0]);
       }
@@ -220,7 +219,6 @@ export function SettingsView() {
   const handleConfirmReset = () => {
     clearAllStorage();
     replaceSessions([]);
-    replaceTasks(createStarterTasks());
     resetSettings();
     resetSound();
     syncCustomDurations();
@@ -324,6 +322,26 @@ export function SettingsView() {
           })}
         </div>
       </section>
+
+      {/* 动态模糊背景控制 */}
+      <GlassCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="text-sm font-medium text-[var(--ink-1)]">模糊动态背景</div>
+          <div className="text-xs text-[var(--ink-3)] mt-0.5">
+            全屏铺满柔和有机光场，色彩与节奏实时随声景场景切换。
+          </div>
+        </div>
+        <SegmentedControl<AmbientBackdropMode>
+          size="sm"
+          options={[
+            { id: 'off', label: '关闭' },
+            { id: 'subtle', label: '柔和' },
+            { id: 'immersive', label: '沉浸' },
+          ]}
+          value={ambientBackdrop}
+          onChange={setAmbientBackdrop}
+        />
+      </GlassCard>
 
       {/* 钟表样式 */}
       <section className="space-y-3">
@@ -535,7 +553,7 @@ export function SettingsView() {
         open={confirmResetOpen}
         onClose={() => setConfirmResetOpen(false)}
         title="清空本地数据？"
-        subtitle="所有专注记录、任务清单与自定义设置将被恢复为初始状态，无法撤销。"
+        subtitle="所有专注记录与自定义设置将被恢复为初始状态，无法撤销。"
       >
         <div className="flex gap-2.5 pt-2">
           <Button variant="danger" className="flex-1" onClick={handleConfirmReset}>

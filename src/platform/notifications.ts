@@ -55,8 +55,8 @@ export function sendSystemNotification(title: string, body: string): void {
   try {
     new Notification(title, {
       body,
-      icon: '/icons/icon.svg',
-      badge: '/favicon.svg',
+      icon: '/icons/icon-192.png',
+      badge: '/favicon.png',
       tag: 'continue-focus-timer',
       silent: true,
     });

@@ -1,13 +1,11 @@
 import { FOCUS_TAGS } from '@/domain/constants/presets';
 import type { FocusSession } from '@/domain/models/focus';
-import type { FocusTask } from '@/domain/models/task';
 import { SCHEMA_VERSION, STORAGE_KEYS } from '@/infrastructure/storage/storageKeys';
 
 export interface ContinueBackupPayload {
   schemaVersion: number;
   exportedAt: string;
   sessions: FocusSession[];
-  tasks: FocusTask[];
   settings: unknown;
   sound: unknown;
 }
@@ -45,7 +43,6 @@ export function clearAllStorage(): void {
 
 export function buildBackupPayload(data: {
   sessions: FocusSession[];
-  tasks: FocusTask[];
   settings: unknown;
   sound: unknown;
 }): ContinueBackupPayload {
@@ -70,22 +67,19 @@ export function downloadBackupFile(payload: ContinueBackupPayload): void {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * 兼容旧版备份文件（即使包含 tasks 字段也能安全解析核心专注数据）。
+ */
 export function parseBackupFile(rawText: string): ContinueBackupPayload | null {
   try {
     const parsed = JSON.parse(rawText) as Partial<ContinueBackupPayload>;
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      !Array.isArray(parsed.sessions) ||
-      !Array.isArray(parsed.tasks)
-    ) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.sessions)) {
       return null;
     }
     return {
       schemaVersion: typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : SCHEMA_VERSION,
       exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
       sessions: parsed.sessions,
-      tasks: parsed.tasks,
       settings: parsed.settings,
       sound: parsed.sound,
     };
@@ -94,67 +88,27 @@ export function parseBackupFile(rawText: string): ContinueBackupPayload | null {
   }
 }
 
-export function createStarterTasks(): FocusTask[] {
-  const now = new Date().toISOString();
-  return [
-    {
-      id: 'starter-1',
-      title: '完成今日最核心的一件深度工作',
-      tagId: 'coding',
-      estimatedSessions: 3,
-      completedSessions: 0,
-      completed: false,
-      priority: 'high',
-      createdAt: now,
-      completedAt: null,
-    },
-    {
-      id: 'starter-2',
-      title: '专注阅读 25 分钟并提炼一条洞察',
-      tagId: 'learning',
-      estimatedSessions: 1,
-      completedSessions: 0,
-      completed: false,
-      priority: 'medium',
-      createdAt: now,
-      completedAt: null,
-    },
-    {
-      id: 'starter-3',
-      title: '整理明天的时间块与优先级',
-      tagId: 'planning',
-      estimatedSessions: 1,
-      completedSessions: 0,
-      completed: false,
-      priority: 'low',
-      createdAt: now,
-      completedAt: null,
-    },
-  ];
-}
-
 /**
- * 生成 14 天逼真的演示专注数据，便于用户首次直观体验洞察图表（可随时清除）。
+ * 生成 14 天演示专注数据，便于用户快速预览图表效果。
  */
 export function generateDemoSessions(nowDate: Date = new Date()): FocusSession[] {
   const notes = [
     '状态很沉稳，中途几乎没有切屏',
-    '拆解完关键模块接口，推进顺畅',
-    '搭配雨夜与暖噪很快进入心流',
-    '完成章节精读并整理了思维导图',
+    '搭配雨夜书房与暖噪很快进入心流',
+    '完成章节精读并整理了核心笔记',
     '午后精力回升，节奏很舒适',
+    '一气呵成收尾了关键段落',
   ];
-  const titles = [
-    '架构模块重构与接口定义',
-    '精读分布式系统论文笔记',
-    '撰写本周复盘与下周目标',
-    '打磨界面排版与交互细节',
-    '整理项目文档与待办清单',
+  const intentions = [
+    '深度架构推演与接口定稿',
+    '精读技术论文与批注',
+    '撰写本周复盘与思考',
+    '打磨界面视觉细节',
+    '安静呼吸与思绪清空',
   ];
 
   const results: FocusSession[] = [];
   for (let dayOffset = 13; dayOffset >= 0; dayOffset -= 1) {
-    // 偶尔模拟休息日，更接近真实曲线
     if (dayOffset === 9 || dayOffset === 4) continue;
     const count = dayOffset === 0 ? 2 : 1 + ((dayOffset * 3) % 3);
     for (let i = 0; i < count; i += 1) {
@@ -174,8 +128,7 @@ export function generateDemoSessions(nowDate: Date = new Date()): FocusSession[]
         mode: durationMin === 50 ? 'deep' : 'pomodoro',
         phase: 'focus',
         tagId: tag.id,
-        taskId: null,
-        taskTitle: titles[(dayOffset + i) % titles.length],
+        intention: intentions[(dayOffset + i) % intentions.length],
         durationSec: durationMin * 60,
         startedAt: started.toISOString(),
         completedAt: completed.toISOString(),

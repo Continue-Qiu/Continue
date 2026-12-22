@@ -4,8 +4,8 @@
         <color android:color="#111110" />
     </item>
     <item
-        android:width="112dp"
-        android:height="112dp"
+        android:width="160dp"
+        android:height="160dp"
         android:gravity="center"
-        android:drawable="@drawable/ic_launcher_foreground" />
+        android:drawable="@drawable/splash_logo" />
 </layer-list>

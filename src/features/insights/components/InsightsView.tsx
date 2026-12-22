@@ -210,7 +210,7 @@ export function InsightsView() {
                         style={{ backgroundColor: tag?.color ?? 'var(--ink-3)' }}
                       />
                       <span className="text-sm text-[var(--ink-1)] font-medium truncate">
-                        {item.taskTitle ?? tag?.name ?? '自由专注'}
+                        {item.intention ?? item.taskTitle ?? tag?.name ?? '自由专注'}
                       </span>
                       <span className="text-[11px] text-[var(--ink-3)] tabular-nums">
                         {mins}m

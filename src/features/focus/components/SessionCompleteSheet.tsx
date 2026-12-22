@@ -52,7 +52,7 @@ export function SessionCompleteSheet() {
                   : formatMinutesCn(minutes)}
               </div>
               <div className="text-xs text-[var(--ink-3)] mt-0.5 truncate">
-                {pendingReview.taskTitle ?? tag?.name ?? '自由专注'}
+                {pendingReview.intention ?? tag?.name ?? '自由专注'}
               </div>
             </div>
           </div>
@@ -109,7 +109,7 @@ export function SessionCompleteSheet() {
             rows={2}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="记下进展，方便下一轮接续..."
+            placeholder="记下此刻进展或思绪..."
             className="w-full rounded-xl surface-well px-3.5 py-2.5 text-sm placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] outline-none resize-none"
           />
         </div>

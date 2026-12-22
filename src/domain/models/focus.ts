@@ -6,6 +6,8 @@ export type TimerStatus = 'idle' | 'running' | 'paused' | 'completed';
 
 export type ThemeId = 'obsidian' | 'forest' | 'paper';
 
+export type AmbientBackdropMode = 'off' | 'subtle' | 'immersive';
+
 export type ClockFaceId =
   | 'chronograph'
   | 'flip'
@@ -69,8 +71,10 @@ export interface FocusSession {
   mode: FocusModeId;
   phase: 'focus';
   tagId: string;
-  taskId: string | null;
-  taskTitle: string | null;
+  intention?: string | null;
+  /** 兼容旧版导出记录的可选字段 */
+  taskId?: string | null;
+  taskTitle?: string | null;
   durationSec: number;
   startedAt: string;
   completedAt: string;
@@ -82,8 +86,7 @@ export interface FocusSession {
 export interface PendingSessionReview {
   mode: FocusModeId;
   tagId: string;
-  taskId: string | null;
-  taskTitle: string | null;
+  intention: string | null;
   durationSec: number;
   startedAt: string;
   completedAt: string;

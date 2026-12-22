@@ -14,11 +14,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon.svg', 'icons/icon-maskable.svg'],
+      includeAssets: ['favicon.png', 'icons/logo-white.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png'],
       manifest: {
         name: 'Continue · 专注',
         short_name: 'Continue',
-        description: '精密克制的离线专注计时器：零漂移表盘、程序化声景、清单锚定与数据记录',
+        description: '精密克制的离线专注计时器：零漂移表盘、有机动态背景、十轨立体声景与专注记录',
         lang: 'zh-CN',
         start_url: '/',
         scope: '/',
@@ -29,15 +29,21 @@ export default defineConfig({
         categories: ['productivity', 'lifestyle', 'health'],
         icons: [
           {
-            src: '/icons/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icons/icon-maskable.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-maskable.png',
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'maskable',
           },
         ],

@@ -42,7 +42,6 @@ const config: ContinueCapacitorConfig = {
     StatusBar: {
       style: 'DARK',
       overlaysWebView: true,
-      backgroundColor: '#111110',
     },
     SplashScreen: {
       launchShowDuration: 600,

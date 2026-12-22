@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 import {
+  adjustIdleDuration,
   createInitialTimer,
   getNextPhaseTransition,
   pauseTimer,
   resetTimer,
   resumeTimer,
+  setIdleDurationMinutes,
   skipPhase,
   startTimer,
-  adjustIdleDuration,
-  setIdleDurationMinutes,
 } from '@/domain/engine/timerEngine';
 import { MIN_RECORDABLE_FOCUS_SECONDS } from '@/domain/constants/presets';
 import type {
@@ -18,27 +18,28 @@ import type {
   TimerPhase,
   TimerSnapshot,
 } from '@/domain/models/focus';
+import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { readStorage, writeStorage } from '@/infrastructure/storage/localRepository';
 import { STORAGE_KEYS } from '@/infrastructure/storage/storageKeys';
-import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
-import { useTaskStore } from '@/features/tasks/store/useTaskStore';
 import { createId } from '@/shared/utils/time';
 
 interface PersistedFocusMeta {
   snapshot: TimerSnapshot;
-  activeTaskId: string | null;
   activeTagId: string;
+  intention: string;
   sessionStartIso: string | null;
 }
 
 interface FocusState {
   snapshot: TimerSnapshot;
-  activeTaskId: string | null;
   activeTagId: string;
+  intention: string;
   sessionStartIso: string | null;
   sessions: FocusSession[];
   pendingReview: PendingSessionReview | null;
   zenMode: boolean;
+  /** 专注运行态的 HUD 显隐（自动隐藏 + 点击唤醒） */
+  hudAwake: boolean;
   start: (nowMs?: number) => void;
   pause: (nowMs?: number) => void;
   resume: (nowMs?: number) => void;
@@ -48,10 +49,11 @@ interface FocusState {
   selectPhase: (phase: TimerPhase) => void;
   adjustDuration: (deltaMinutes: number) => void;
   setDurationMinutes: (minutes: number) => void;
-  setActiveTask: (taskId: string | null, tagId?: string) => void;
   setActiveTag: (tagId: string) => void;
+  setIntention: (text: string) => void;
   setZenMode: (zen: boolean) => void;
   toggleZenMode: () => void;
+  setHudAwake: (awake: boolean) => void;
   syncCustomDurations: () => void;
   completeCurrentPhase: (nowMs?: number) => {
     kind: 'focus' | 'break' | 'tooShort';
@@ -67,16 +69,16 @@ function loadInitialFocusMeta(): PersistedFocusMeta {
   const customDurations = useSettingsStore.getState().customDurations;
   const fallback: PersistedFocusMeta = {
     snapshot: createInitialTimer('pomodoro', customDurations, 'focus', 0),
-    activeTaskId: null,
     activeTagId: 'coding',
+    intention: '',
     sessionStartIso: null,
   };
   const stored = readStorage<Partial<PersistedFocusMeta> | null>(STORAGE_KEYS.timer, null);
   if (!stored || !stored.snapshot) return fallback;
   return {
     snapshot: stored.snapshot,
-    activeTaskId: stored.activeTaskId ?? null,
     activeTagId: stored.activeTagId ?? 'coding',
+    intention: typeof stored.intention === 'string' ? stored.intention : '',
     sessionStartIso: stored.sessionStartIso ?? null,
   };
 }
@@ -84,8 +86,8 @@ function loadInitialFocusMeta(): PersistedFocusMeta {
 function persistFocusMeta(state: FocusState): void {
   const payload: PersistedFocusMeta = {
     snapshot: state.snapshot,
-    activeTaskId: state.activeTaskId,
     activeTagId: state.activeTagId,
+    intention: state.intention,
     sessionStartIso: state.sessionStartIso,
   };
   writeStorage(STORAGE_KEYS.timer, payload);
@@ -96,52 +98,53 @@ const initialSessions = readStorage<FocusSession[]>(STORAGE_KEYS.sessions, []);
 
 export const useFocusStore = create<FocusState>((set, get) => ({
   snapshot: initialMeta.snapshot,
-  activeTaskId: initialMeta.activeTaskId,
   activeTagId: initialMeta.activeTagId,
+  intention: initialMeta.intention,
   sessionStartIso: initialMeta.sessionStartIso,
   sessions: Array.isArray(initialSessions) ? initialSessions : [],
   pendingReview: null,
   zenMode: false,
+  hudAwake: true,
 
   start: (nowMs = Date.now()) => {
     const state = get();
     const nextSnapshot = startTimer(state.snapshot, nowMs);
     const sessionStartIso =
       state.snapshot.status === 'idle' ? new Date(nowMs).toISOString() : state.sessionStartIso;
-    set({ snapshot: nextSnapshot, sessionStartIso });
+    set({ snapshot: nextSnapshot, sessionStartIso, hudAwake: true });
     persistFocusMeta(get());
   },
 
   pause: (nowMs = Date.now()) => {
     const nextSnapshot = pauseTimer(get().snapshot, nowMs);
-    set({ snapshot: nextSnapshot });
+    set({ snapshot: nextSnapshot, hudAwake: true });
     persistFocusMeta(get());
   },
 
   resume: (nowMs = Date.now()) => {
     const nextSnapshot = resumeTimer(get().snapshot, nowMs);
-    set({ snapshot: nextSnapshot });
+    set({ snapshot: nextSnapshot, hudAwake: true });
     persistFocusMeta(get());
   },
 
   reset: () => {
     const customDurations = useSettingsStore.getState().customDurations;
     const nextSnapshot = resetTimer(get().snapshot, customDurations);
-    set({ snapshot: nextSnapshot, sessionStartIso: null });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
     persistFocusMeta(get());
   },
 
   skip: () => {
     const customDurations = useSettingsStore.getState().customDurations;
     const nextSnapshot = skipPhase(get().snapshot, customDurations);
-    set({ snapshot: nextSnapshot, sessionStartIso: null });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
     persistFocusMeta(get());
   },
 
   selectMode: (mode) => {
     const customDurations = useSettingsStore.getState().customDurations;
     const nextSnapshot = createInitialTimer(mode, customDurations, 'focus', 0);
-    set({ snapshot: nextSnapshot, sessionStartIso: null });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
     persistFocusMeta(get());
   },
 
@@ -153,7 +156,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       phase,
       get().snapshot.completedFocusInCycle,
     );
-    set({ snapshot: nextSnapshot, sessionStartIso: null });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
     persistFocusMeta(get());
   },
 
@@ -169,21 +172,20 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     persistFocusMeta(get());
   },
 
-  setActiveTask: (taskId, tagId) => {
-    set((state) => ({
-      activeTaskId: taskId,
-      activeTagId: tagId ?? state.activeTagId,
-    }));
-    persistFocusMeta(get());
-  },
-
   setActiveTag: (tagId) => {
     set({ activeTagId: tagId });
     persistFocusMeta(get());
   },
 
-  setZenMode: (zenMode) => set({ zenMode }),
-  toggleZenMode: () => set((state) => ({ zenMode: !state.zenMode })),
+  setIntention: (text) => {
+    set({ intention: text.slice(0, 48) });
+    persistFocusMeta(get());
+  },
+
+  setZenMode: (zenMode) => set({ zenMode, hudAwake: !zenMode }),
+  toggleZenMode: () =>
+    set((state) => ({ zenMode: !state.zenMode, hudAwake: state.zenMode })),
+  setHudAwake: (hudAwake) => set({ hudAwake }),
 
   syncCustomDurations: () => {
     const state = get();
@@ -206,7 +208,6 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     const { snapshot } = state;
     const { customDurations, autoStartNextFocus } = useSettingsStore.getState();
 
-    // 休息阶段结束：平滑回到专注阶段
     if (snapshot.phase !== 'focus') {
       const { nextPhase, nextCompletedFocusInCycle } = getNextPhaseTransition(
         snapshot.mode,
@@ -226,12 +227,12 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       set({
         snapshot: nextSnapshot,
         sessionStartIso: autoStartNextFocus ? new Date(nowMs).toISOString() : null,
+        hudAwake: true,
       });
       persistFocusMeta(get());
       return { kind: 'break', durationSec: Math.round(snapshot.durationMs / 1000) };
     }
 
-    // 专注阶段结算真实时长
     const runningDelta =
       snapshot.status === 'running' && snapshot.startedAtMs !== null
         ? Math.max(0, nowMs - snapshot.startedAtMs)
@@ -248,7 +249,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
         'focus',
         snapshot.completedFocusInCycle,
       );
-      set({ snapshot: resetSnap, sessionStartIso: null });
+      set({ snapshot: resetSnap, sessionStartIso: null, hudAwake: true });
       persistFocusMeta(get());
       return { kind: 'tooShort', durationSec };
     }
@@ -260,15 +261,10 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       customDurations,
     );
 
-    const task = state.activeTaskId
-      ? useTaskStore.getState().tasks.find((item) => item.id === state.activeTaskId)
-      : undefined;
-
     const pendingReview: PendingSessionReview = {
       mode: snapshot.mode,
       tagId: state.activeTagId,
-      taskId: task?.id ?? null,
-      taskTitle: task?.title ?? null,
+      intention: state.intention.trim() || null,
       durationSec,
       startedAt: state.sessionStartIso ?? new Date(nowMs - durationSec * 1000).toISOString(),
       completedAt: new Date(nowMs).toISOString(),
@@ -288,6 +284,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       sessionStartIso: null,
       pendingReview,
       zenMode: false,
+      hudAwake: true,
     });
     persistFocusMeta(get());
     return { kind: 'focus', durationSec };
@@ -303,8 +300,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       mode: review.mode,
       phase: 'focus',
       tagId: review.tagId,
-      taskId: review.taskId,
-      taskTitle: review.taskTitle,
+      intention: review.intention,
       durationSec: review.durationSec,
       startedAt: review.startedAt,
       completedAt: review.completedAt,
@@ -314,10 +310,6 @@ export const useFocusStore = create<FocusState>((set, get) => ({
 
     const nextSessions = [newSession, ...state.sessions];
     writeStorage(STORAGE_KEYS.sessions, nextSessions);
-
-    if (review.taskId) {
-      useTaskStore.getState().incrementCompletedSession(review.taskId);
-    }
 
     let nextSnapshot = state.snapshot;
     let sessionStartIso: string | null = null;
@@ -332,12 +324,13 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       pendingReview: null,
       snapshot: nextSnapshot,
       sessionStartIso,
+      hudAwake: true,
     });
     persistFocusMeta(get());
   },
 
   discardPendingReview: () => {
-    set({ pendingReview: null });
+    set({ pendingReview: null, hudAwake: true });
   },
 
   replaceSessions: (sessions) => {

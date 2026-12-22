@@ -4,14 +4,13 @@ import { computeTimerView } from '@/domain/engine/timerEngine';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
-import { useTaskStore } from '@/features/tasks/store/useTaskStore';
 import { playChime } from '@/infrastructure/audio/chimePlayer';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { platform } from '@/platform';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { formatStopwatchMs, formatTimerMs } from '@/shared/utils/time';
 
-export type AppTabId = 'focus' | 'sound' | 'tasks' | 'insights' | 'settings';
+export type AppTabId = 'focus' | 'sound' | 'insights' | 'settings';
 
 const PHASE_LABEL_MAP = {
   focus: '专注中',
@@ -19,15 +18,8 @@ const PHASE_LABEL_MAP = {
   longBreak: '深度休息',
 } as const;
 
-const TAB_ORDER: AppTabId[] = ['focus', 'sound', 'tasks', 'insights', 'settings'];
+const TAB_ORDER: AppTabId[] = ['focus', 'sound', 'insights', 'settings'];
 
-/**
- * 挂载于 AppShell 顶层，永不随页面切换卸载。
- * 保证切到清单/声景/洞察/设置时：
- * 1. 倒计时仍按墙钟精准推进并到点弹出复盘弹窗；
- * 2. WakeLock、标签标题、Document PiP 持续同步；
- * 3. 桌面 / 外接键盘全套快捷键始终可用。
- */
 export function useGlobalFocusRuntime(options: {
   activeTab: AppTabId;
   onSelectTab: (tab: AppTabId) => void;
@@ -35,7 +27,7 @@ export function useGlobalFocusRuntime(options: {
   const { activeTab, onSelectTab } = options;
 
   const snapshot = useFocusStore((state) => state.snapshot);
-  const activeTaskId = useFocusStore((state) => state.activeTaskId);
+  const intention = useFocusStore((state) => state.intention);
   const pendingReview = useFocusStore((state) => state.pendingReview);
   const start = useFocusStore((state) => state.start);
   const pause = useFocusStore((state) => state.pause);
@@ -44,20 +36,18 @@ export function useGlobalFocusRuntime(options: {
   const adjustDuration = useFocusStore((state) => state.adjustDuration);
   const toggleZenMode = useFocusStore((state) => state.toggleZenMode);
   const setZenMode = useFocusStore((state) => state.setZenMode);
+  const setHudAwake = useFocusStore((state) => state.setHudAwake);
   const completeCurrentPhase = useFocusStore((state) => state.completeCurrentPhase);
 
   const soundChimeEnabled = useSettingsStore((state) => state.soundChimeEnabled);
   const wakeLockEnabled = useSettingsStore((state) => state.wakeLockEnabled);
   const notificationsEnabled = useSettingsStore((state) => state.notificationsEnabled);
 
-  const tasks = useTaskStore((state) => state.tasks);
   const pushToast = useToastStore((state) => state.push);
-
   const [nowMs, setNowMs] = useState(() => Date.now());
   const completionLockRef = useRef(false);
 
-  const activeTaskTitle =
-    tasks.find((item) => item.id === activeTaskId)?.title ?? '保持专注';
+  const activeLabel = intention.trim() || '保持专注';
 
   const handleFinish = useCallback(
     (timestamp: number) => {
@@ -89,7 +79,6 @@ export function useGlobalFocusRuntime(options: {
     }
   }, [snapshot.status]);
 
-  // 200ms 轻刷新驱动纯函数墙钟投影，切回前台立即校准
   useEffect(() => {
     setNowMs(Date.now());
     if (snapshot.status !== 'running') return;
@@ -117,7 +106,6 @@ export function useGlobalFocusRuntime(options: {
     };
   }, [snapshot.status, snapshot.startedAtMs, handleFinish, wakeLockEnabled]);
 
-  // 屏幕常亮管理
   useEffect(() => {
     if (snapshot.status === 'running' && wakeLockEnabled) {
       void platform.wakeLock.acquire();
@@ -136,7 +124,6 @@ export function useGlobalFocusRuntime(options: {
     ? formatStopwatchMs(view.displayMs)
     : formatTimerMs(view.displayMs);
 
-  // 浏览器标签标题与 Document PiP 同步
   useEffect(() => {
     if (snapshot.status === 'running') {
       platform.notifications.syncTitle(`${formattedTime} · ${PHASE_LABEL_MAP[snapshot.phase]}`);
@@ -155,13 +142,13 @@ export function useGlobalFocusRuntime(options: {
             : snapshot.status === 'paused'
               ? '已暂停'
               : '准备开始',
-        taskTitle: activeTaskTitle,
+        taskTitle: activeLabel,
         isRunning: snapshot.status === 'running',
       });
     }
-  }, [formattedTime, snapshot.phase, snapshot.status, activeTaskTitle]);
+  }, [formattedTime, snapshot.phase, snapshot.status, activeLabel]);
 
-  // 电脑 & 平板外接键盘全套快捷键
+  // 键盘快捷键：Space / R / C / M / F / 1–4 / ↑↓ / Esc
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -173,6 +160,7 @@ export function useGlobalFocusRuntime(options: {
           target.isContentEditable);
       if (isEditable || pendingReview || event.metaKey || event.ctrlKey || event.altKey) return;
 
+      setHudAwake(true);
       const key = event.key.toLowerCase();
 
       if (event.code === 'Space') {
@@ -194,22 +182,21 @@ export function useGlobalFocusRuntime(options: {
           reset();
           triggerTactile('reset');
         }
-      } else if (key === 'f') {
-        toggleZenMode();
-        triggerTactile('detent');
       } else if (key === 'c') {
         const nextId = useSettingsStore.getState().cycleClockFace();
         const meta = CLOCK_FACES.find((item) => item.id === nextId);
         triggerTactile('detent');
-        if (meta) {
-          pushToast(`表盘已切换为「${meta.name}」`, 'info');
-        }
+        if (meta) pushToast(`表盘已切换为「${meta.name}」`, 'info');
+      } else if (key === 'f') {
+        toggleZenMode();
+        triggerTactile('detent');
       } else if (key === 'm') {
         triggerTactile('detent');
         void useSoundStore.getState().toggleEnabled();
       } else if (event.key === 'Escape') {
         setZenMode(false);
-      } else if (event.key >= '1' && event.key <= '5') {
+        setHudAwake(true);
+      } else if (event.key >= '1' && event.key <= '4') {
         const idx = Number(event.key) - 1;
         const tab = TAB_ORDER[idx];
         if (tab && tab !== activeTab) {
@@ -234,8 +221,10 @@ export function useGlobalFocusRuntime(options: {
     onSelectTab,
     pause,
     pendingReview,
+    pushToast,
     reset,
     resume,
+    setHudAwake,
     setZenMode,
     soundChimeEnabled,
     start,
@@ -245,7 +234,7 @@ export function useGlobalFocusRuntime(options: {
   return {
     view,
     formattedTime,
-    activeTaskTitle,
+    activeLabel,
     phaseLabel:
       snapshot.status === 'running'
         ? PHASE_LABEL_MAP[snapshot.phase]
@@ -261,13 +250,9 @@ export function useGlobalFocusRuntime(options: {
   };
 }
 
-/**
- * 轻量订阅显示态，供 FocusView 与各端迷你计时胶囊共用（不再额外创建定时器）
- */
 export function useTimerDisplay() {
   const snapshot = useFocusStore((state) => state.snapshot);
-  const activeTaskId = useFocusStore((state) => state.activeTaskId);
-  const tasks = useTaskStore((state) => state.tasks);
+  const intention = useFocusStore((state) => state.intention);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -281,13 +266,11 @@ export function useTimerDisplay() {
   const formattedTime = view.isStopwatch
     ? formatStopwatchMs(view.displayMs)
     : formatTimerMs(view.displayMs);
-  const activeTaskTitle =
-    tasks.find((item) => item.id === activeTaskId)?.title ?? '保持专注';
 
   return {
     view,
     formattedTime,
-    activeTaskTitle,
+    activeLabel: intention.trim() || '保持专注',
     phaseLabel:
       snapshot.status === 'running'
         ? PHASE_LABEL_MAP[snapshot.phase]

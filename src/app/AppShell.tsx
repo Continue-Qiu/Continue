@@ -1,11 +1,11 @@
 import {
   AudioLines,
   BarChart3,
-  CheckSquare,
   Settings,
   Timer,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AmbientCanvas } from '@/app/AmbientCanvas';
 import { FocusView } from '@/features/focus/components/FocusView';
 import { SessionCompleteSheet } from '@/features/focus/components/SessionCompleteSheet';
 import {
@@ -17,7 +17,6 @@ import { InsightsView } from '@/features/insights/components/InsightsView';
 import { SettingsView } from '@/features/settings/components/SettingsView';
 import { SoundscapeView } from '@/features/soundscape/components/SoundscapeView';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
-import { TasksView } from '@/features/tasks/components/TasksView';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { platform } from '@/platform';
 import { useDeviceProfile } from '@/platform/useDeviceProfile';
@@ -26,7 +25,6 @@ import { cn } from '@/shared/utils/cn';
 const NAV_ITEMS: Array<{ id: AppTabId; label: string; icon: typeof Timer }> = [
   { id: 'focus', label: '专注', icon: Timer },
   { id: 'sound', label: '声景', icon: AudioLines },
-  { id: 'tasks', label: '清单', icon: CheckSquare },
   { id: 'insights', label: '洞察', icon: BarChart3 },
   { id: 'settings', label: '设置', icon: Settings },
 ];
@@ -55,7 +53,9 @@ export function AppShell() {
   const profile = useDeviceProfile();
 
   const zenMode = useFocusStore((state) => state.zenMode);
+  const hudAwake = useFocusStore((state) => state.hudAwake);
   const setZenMode = useFocusStore((state) => state.setZenMode);
+  const setHudAwake = useFocusStore((state) => state.setHudAwake);
   const snapshot = useFocusStore((state) => state.snapshot);
   const soundEnabled = useSoundStore((state) => state.enabled);
   const toggleSound = useSoundStore((state) => state.toggleEnabled);
@@ -68,6 +68,7 @@ export function AppShell() {
       if (tab === activeTab) return;
       triggerTactile('detent');
       setActiveTab(tab);
+      setHudAwake(true);
       if (typeof window !== 'undefined') {
         try {
           window.history.pushState({ continueTab: tab }, '', window.location.pathname);
@@ -76,28 +77,16 @@ export function AppShell() {
         }
       }
     },
-    [activeTab],
+    [activeTab, setHudAwake],
   );
 
-  // 全局挂载后台计时引擎、WakeLock、PiP 与桌面键盘快捷键
   const { formattedTime } = useGlobalFocusRuntime({
     activeTab,
     onSelectTab: handleSelectTab,
   });
 
-  // 安卓系统侧滑/返回键联动：优先退出沉浸态，其次返回专注页，避免直接误退应用
   const latestStateRef = useRef({ activeTab, zenMode });
   latestStateRef.current = { activeTab, zenMode };
-
-  useEffect(() => {
-    if (zenMode && typeof window !== 'undefined') {
-      try {
-        window.history.pushState({ continueZen: true }, '', window.location.pathname);
-      } catch {
-        // ignore
-      }
-    }
-  }, [zenMode]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -129,7 +118,8 @@ export function AppShell() {
     };
   }, [setZenMode]);
 
-  const hideChrome = zenMode && activeTab === 'focus';
+  // 专注运行且 HUD 处于睡眠态时，所有导航浮层平滑淡出（固定定位，零布局抖动！）
+  const navFadedOut = activeTab === 'focus' && (zenMode || (timerRunning && !hudAwake));
   const useRailNav =
     profile.formFactor === 'tablet' || profile.formFactor === 'phone-landscape';
   const useBottomNav = profile.formFactor === 'phone';
@@ -140,32 +130,35 @@ export function AppShell() {
   );
 
   return (
-    <div
-      className={cn(
-        'relative app-viewport flex overflow-hidden bg-[var(--surface-0)]',
-        useRailNav ? 'flex-row' : 'flex-col',
-      )}
-    >
-      {/* 极细腻静态纸感颗粒层 */}
+    <div className="relative app-viewport overflow-hidden bg-[var(--surface-0)]">
+      {/* 全屏有机模糊动态背景（穿透 Android 15 透明状态栏与导航栏，彻底解决顶部断层） */}
+      <AmbientCanvas />
+      {/* 超细静态胶片颗粒层 */}
       <div className="grain-overlay" aria-hidden="true" />
 
-      {/* 1. 电脑桌面：顶部极简导航栏 + 居中弹簧滑块 */}
-      {!hideChrome && useTopNav && (
+      {/* 1. 电脑桌面：顶部悬浮极简导航栏 */}
+      {useTopNav && (
         <header
           className={cn(
-            'flex relative z-20 items-center justify-between h-[62px] px-7 border-b border-[var(--hairline)] bg-[var(--surface-0)]/95 shrink-0 transition-opacity duration-300',
-            timerRunning && activeTab === 'focus' && 'opacity-72 hover:opacity-100',
+            'fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-7 border-b transition-all duration-500 ease-out safe-top-pad safe-side-pad',
+            activeTab === 'focus'
+              ? 'border-transparent bg-transparent'
+              : 'border-[var(--hairline)] surface-bar',
+            navFadedOut
+              ? 'opacity-0 -translate-y-2 pointer-events-none'
+              : 'opacity-100 translate-y-0',
           )}
+          style={{ minHeight: 'calc(62px + var(--safe-top))' }}
         >
           <button
             type="button"
             onClick={() => handleSelectTab('focus')}
-            className="inline-flex items-center gap-2.5 cursor-pointer group min-w-[144px]"
+            className="inline-flex items-center gap-2.5 cursor-pointer group min-w-[136px]"
           >
             <img
-              src="/favicon.svg"
+              src="/icons/logo-white.png"
               alt="Continue"
-              className="h-6 w-6 rounded-md transition-transform group-hover:scale-105"
+              className="h-6 w-6 brand-logo-mark object-contain transition-transform group-hover:scale-105"
             />
             <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--ink-1)]">
               Continue
@@ -174,13 +167,13 @@ export function AppShell() {
 
           <nav
             aria-label="主导航"
-            className="relative inline-grid grid-cols-5 items-center p-1 rounded-xl surface-well"
+            className="relative inline-grid grid-cols-4 items-center p-1 rounded-xl surface-well"
           >
             <span
               aria-hidden="true"
-              className="absolute top-1 bottom-1 left-1 rounded-[9px] bg-[var(--surface-2)] border border-[var(--hairline-strong)] shadow-[inset_0_1px_0_var(--specular),0_1px_3px_rgba(0,0,0,0.2)] transition-transform duration-300"
+              className="absolute top-1 bottom-1 left-1 rounded-[9px] bg-[var(--surface-2)] border border-[var(--hairline-strong)] shadow-[inset_0_1px_0_var(--specular),0_1px_3px_rgba(0,0,0,0.22)] transition-transform duration-300"
               style={{
-                width: 'calc((100% - 8px) / 5)',
+                width: 'calc((100% - 8px) / 4)',
                 transform: `translateX(${activeNavIndex * 100}%)`,
                 transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
               }}
@@ -206,7 +199,7 @@ export function AppShell() {
             })}
           </nav>
 
-          <div className="flex items-center justify-end gap-2 min-w-[144px]">
+          <div className="flex items-center justify-end gap-2 min-w-[136px]">
             {activeTab !== 'focus' && timerActive && (
               <button
                 type="button"
@@ -237,7 +230,7 @@ export function AppShell() {
               className={cn(
                 'h-8 px-2.5 rounded-lg inline-flex items-center gap-1.5 border cursor-pointer transition-colors',
                 soundEnabled
-                  ? 'bg-[var(--surface-2)] border-[var(--hairline-strong)] text-[var(--accent-break)]'
+                  ? 'surface-panel border-[var(--hairline-strong)] text-[var(--accent-break)]'
                   : 'border-transparent text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
               )}
             >
@@ -247,14 +240,24 @@ export function AppShell() {
         </header>
       )}
 
-      {/* 2. 平板 & 手机横屏：左侧 Navigation Rail（Material 3 / iPadOS 标准） */}
-      {!hideChrome && useRailNav && (
+      {/* 2. 平板 & 手机横屏：左侧悬浮 Navigation Rail（完整安全区适配） */}
+      {useRailNav && (
         <aside
           className={cn(
-            'relative z-20 flex flex-col items-center justify-between py-4 border-r border-[var(--hairline)] bg-[var(--surface-0)]/95 shrink-0 transition-opacity duration-300',
+            'fixed top-0 bottom-0 left-0 z-30 flex flex-col items-center justify-between border-r transition-all duration-500 ease-out',
             profile.formFactor === 'phone-landscape' ? 'w-[60px] px-1.5' : 'w-[76px] px-2',
-            timerRunning && activeTab === 'focus' && 'opacity-78 hover:opacity-100',
+            activeTab === 'focus'
+              ? 'border-transparent bg-transparent'
+              : 'border-[var(--hairline)] surface-bar',
+            navFadedOut
+              ? 'opacity-0 -translate-x-2 pointer-events-none'
+              : 'opacity-100 translate-x-0',
           )}
+          style={{
+            paddingTop: 'max(1rem, var(--safe-top))',
+            paddingBottom: 'max(1rem, var(--safe-bottom))',
+            paddingLeft: 'max(0.375rem, var(--safe-left))',
+          }}
         >
           <button
             type="button"
@@ -263,16 +266,16 @@ export function AppShell() {
             aria-label="Continue 首页"
           >
             <img
-              src="/favicon.svg"
+              src="/icons/logo-white.png"
               alt="Continue"
               className={cn(
-                'rounded-lg',
+                'brand-logo-mark object-contain',
                 profile.formFactor === 'phone-landscape' ? 'h-7 w-7' : 'h-8 w-8',
               )}
             />
           </button>
 
-          <nav className="flex flex-col items-center gap-1.5 w-full" aria-label="侧边导航">
+          <nav className="flex flex-col items-center gap-2 w-full" aria-label="侧边导航">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -284,17 +287,17 @@ export function AppShell() {
                   aria-label={item.label}
                   className={cn(
                     'relative w-full rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors',
-                    profile.formFactor === 'phone-landscape' ? 'min-h-[42px] py-1.5' : 'min-h-[52px] py-2',
+                    profile.formFactor === 'phone-landscape' ? 'min-h-[44px] py-1.5' : 'min-h-[54px] py-2',
                     active
-                      ? 'bg-[var(--surface-2)] text-[var(--ink-1)]'
-                      : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
+                      ? 'surface-panel text-[var(--ink-1)]'
+                      : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]/60',
                   )}
                 >
                   {active && (
                     <span className="absolute left-0 top-2.5 bottom-2.5 w-[2.5px] rounded-r-full bg-[var(--accent)]" />
                   )}
                   <div className="relative">
-                    <Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2 : 1.6} />
+                    <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2 : 1.6} />
                     {item.id === 'sound' && soundEnabled && (
                       <span className="absolute -top-0.5 -right-1 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)]" />
                     )}
@@ -328,7 +331,7 @@ export function AppShell() {
                 void toggleSound();
               }}
               aria-label={soundEnabled ? '静音声景' : '开启声景'}
-              className="h-9 w-9 rounded-xl inline-flex items-center justify-center text-[var(--ink-3)] hover:bg-[var(--surface-1)] cursor-pointer"
+              className="h-9 w-9 rounded-xl inline-flex items-center justify-center text-[var(--ink-3)] hover:bg-[var(--surface-1)]/60 cursor-pointer"
             >
               <SoundLevelBars active={soundEnabled} />
             </button>
@@ -336,11 +339,22 @@ export function AppShell() {
         </aside>
       )}
 
-      {/* 3. 安卓手机竖屏：极简顶栏 */}
-      {!hideChrome && useBottomNav && (
-        <header className="relative z-20 flex items-center justify-between h-12 px-4 shrink-0 border-b border-[var(--hairline)] bg-[var(--surface-0)]/95">
+      {/* 3. 安卓手机竖屏：悬浮透明顶栏（顶部安全区自然融入动态背景） */}
+      {useBottomNav && (
+        <header
+          className={cn(
+            'fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 border-b transition-all duration-500 ease-out safe-top-pad',
+            activeTab === 'focus'
+              ? 'border-transparent bg-transparent'
+              : 'border-[var(--hairline)] surface-bar',
+            navFadedOut
+              ? 'opacity-0 -translate-y-2 pointer-events-none'
+              : 'opacity-100 translate-y-0',
+          )}
+          style={{ minHeight: 'calc(48px + var(--safe-top))' }}
+        >
           <div className="inline-flex items-center gap-2">
-            <img src="/favicon.svg" alt="Continue" className="h-5 w-5 rounded-[5px]" />
+            <img src="/icons/logo-white.png" alt="Continue" className="h-5 w-5 brand-logo-mark object-contain" />
             <span className="text-xs font-semibold tracking-[-0.01em] text-[var(--ink-1)]">
               Continue
             </span>
@@ -378,29 +392,55 @@ export function AppShell() {
         </header>
       )}
 
-      {/* 主内容画布 */}
+      {/* 主内容画布：固定占位安全区，专注页内容全屏居中永不跳动 */}
       <main
-        className={cn(
-          'relative z-10 flex-1 calm-scroll min-w-0',
-          useBottomNav && !hideChrome && !profile.keyboardOpen ? 'pb-20' : 'pb-0',
-        )}
+        className="relative z-10 h-full calm-scroll"
+        style={{
+          paddingTop: useTopNav
+            ? activeTab === 'focus'
+              ? 'var(--safe-top)'
+              : 'calc(62px + var(--safe-top))'
+            : useBottomNav
+              ? activeTab === 'focus'
+                ? 'var(--safe-top)'
+                : 'calc(48px + var(--safe-top))'
+              : 'var(--safe-top)',
+          paddingBottom:
+            useBottomNav && activeTab !== 'focus' && !profile.keyboardOpen
+              ? 'calc(64px + var(--safe-bottom))'
+              : 'var(--safe-bottom)',
+          paddingLeft:
+            useRailNav && activeTab !== 'focus'
+              ? profile.formFactor === 'phone-landscape'
+                ? 'calc(60px + var(--safe-left))'
+                : 'calc(76px + var(--safe-left))'
+              : 'var(--safe-left)',
+          paddingRight: 'var(--safe-right)',
+        }}
       >
         <div key={activeTab} className="view-enter min-h-full">
           {activeTab === 'focus' && <FocusView formFactor={profile.formFactor} />}
           {activeTab === 'sound' && <SoundscapeView />}
-          {activeTab === 'tasks' && <TasksView onJumpToFocus={() => handleSelectTab('focus')} />}
           {activeTab === 'insights' && <InsightsView />}
           {activeTab === 'settings' && <SettingsView />}
         </div>
       </main>
 
-      {/* 3b. 安卓手机竖屏：底部安全区 Tab Bar（软键盘弹起时自动隐藏防遮挡） */}
-      {!hideChrome && useBottomNav && !profile.keyboardOpen && (
+      {/* 3b. 安卓手机竖屏：底部悬浮安全区 Tab Bar */}
+      {useBottomNav && !profile.keyboardOpen && (
         <nav
-          className="fixed bottom-0 left-0 right-0 z-30 bg-[var(--surface-0)]/96 border-t border-[var(--hairline)] safe-bottom pt-1 px-2"
+          className={cn(
+            'fixed bottom-0 left-0 right-0 z-30 border-t safe-bottom-pad pt-1 px-2 transition-all duration-500 ease-out',
+            activeTab === 'focus'
+              ? 'border-transparent bg-transparent'
+              : 'border-[var(--hairline)] surface-bar',
+            navFadedOut
+              ? 'opacity-0 translate-y-2 pointer-events-none'
+              : 'opacity-100 translate-y-0',
+          )}
           aria-label="底部导航"
         >
-          <div className="grid grid-cols-5 items-center max-w-md mx-auto">
+          <div className="grid grid-cols-4 items-center max-w-md mx-auto">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -434,7 +474,6 @@ export function AppShell() {
         </nav>
       )}
 
-      {/* 全局复盘弹窗：无论停留在哪个页面，专注到点都可立即结算 */}
       <SessionCompleteSheet />
     </div>
   );

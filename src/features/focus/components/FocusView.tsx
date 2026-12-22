@@ -1,7 +1,6 @@
 import {
+  AudioLines,
   Check,
-  Maximize2,
-  Minimize2,
   PanelRight,
   Pause,
   PictureInPicture2,
@@ -11,7 +10,7 @@ import {
   Watch,
   Wind,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getModePreset } from '@/domain/engine/timerEngine';
 import { ActiveTaskPill } from '@/features/focus/components/ActiveTaskPill';
 import { BreathingModal } from '@/features/focus/components/BreathingModal';
@@ -19,6 +18,7 @@ import { ClockFaceRenderer } from '@/features/focus/components/clocks/ClockFaceR
 import { ClockStyleSheet } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { FocusCompanionPanel } from '@/features/focus/components/FocusCompanionPanel';
 import { ModeSelector } from '@/features/focus/components/ModeSelector';
+import { SoundQuickSheet } from '@/features/focus/components/SoundQuickSheet';
 import { useTimerDisplay } from '@/features/focus/hooks/useTimerTicker';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
@@ -37,15 +37,22 @@ interface FocusViewProps {
   formFactor: DeviceFormFactor;
 }
 
+const AUTO_HIDE_AFTER_START_MS = 2200;
+const AUTO_HIDE_AFTER_WAKE_MS = 4500;
+
 export function FocusView({ formFactor }: FocusViewProps) {
   const [breathingOpen, setBreathingOpen] = useState(false);
   const [clockPickerOpen, setClockPickerOpen] = useState(false);
+  const [soundSheetOpen, setSoundSheetOpen] = useState(false);
+  const [rippleNonce, setRippleNonce] = useState(0);
   const [showCompanion, setShowCompanion] = useState<boolean>(() =>
-    readStorage<boolean>(`${STORAGE_KEYS.ui}.companion`, true),
+    readStorage<boolean>(`${STORAGE_KEYS.ui}.companion`, false),
   );
 
   const snapshot = useFocusStore((state) => state.snapshot);
   const zenMode = useFocusStore((state) => state.zenMode);
+  const hudAwake = useFocusStore((state) => state.hudAwake);
+  const setHudAwake = useFocusStore((state) => state.setHudAwake);
   const start = useFocusStore((state) => state.start);
   const pause = useFocusStore((state) => state.pause);
   const resume = useFocusStore((state) => state.resume);
@@ -55,7 +62,6 @@ export function FocusView({ formFactor }: FocusViewProps) {
   const selectPhase = useFocusStore((state) => state.selectPhase);
   const adjustDuration = useFocusStore((state) => state.adjustDuration);
   const setDurationMinutes = useFocusStore((state) => state.setDurationMinutes);
-  const toggleZenMode = useFocusStore((state) => state.toggleZenMode);
   const completeCurrentPhase = useFocusStore((state) => state.completeCurrentPhase);
 
   const soundChimeEnabled = useSettingsStore((state) => state.soundChimeEnabled);
@@ -63,10 +69,9 @@ export function FocusView({ formFactor }: FocusViewProps) {
   const clockFace = useSettingsStore((state) => state.clockFace);
   const setClockFace = useSettingsStore((state) => state.setClockFace);
   const soundEnabled = useSoundStore((state) => state.enabled);
-  const toggleSound = useSoundStore((state) => state.toggleEnabled);
   const pushToast = useToastStore((state) => state.push);
 
-  const { view, formattedTime, phaseLabel, activeTaskTitle } = useTimerDisplay();
+  const { view, formattedTime, phaseLabel, activeLabel } = useTimerDisplay();
   const modePreset = getModePreset(snapshot.mode);
   const cyclesTotal =
     snapshot.mode === 'custom'
@@ -77,6 +82,54 @@ export function FocusView({ formFactor }: FocusViewProps) {
   const isIdle = snapshot.status === 'idle';
   const isLandscapePhone = formFactor === 'phone-landscape';
   const supportsPiP = platform.getCapabilities().supportsDocumentPiP;
+  const anySheetOpen = breathingOpen || clockPickerOpen || soundSheetOpen;
+
+  // 自动隐藏定时器（专注运行后只留纯粹钟表与动态背景，点击任意位置丝滑唤醒）
+  const hideTimerRef = useRef<number | null>(null);
+
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleAutoHide = useCallback(
+    (delayMs: number) => {
+      clearHideTimer();
+      hideTimerRef.current = window.setTimeout(() => {
+        if (useFocusStore.getState().snapshot.status === 'running') {
+          setHudAwake(false);
+        }
+      }, delayMs);
+    },
+    [clearHideTimer, setHudAwake],
+  );
+
+  useEffect(() => {
+    if (!isRunning) {
+      clearHideTimer();
+      if (!zenMode) setHudAwake(true);
+      return;
+    }
+    if (anySheetOpen) {
+      clearHideTimer();
+      setHudAwake(true);
+      return;
+    }
+    scheduleAutoHide(AUTO_HIDE_AFTER_START_MS);
+    return clearHideTimer;
+  }, [isRunning, anySheetOpen, zenMode, clearHideTimer, scheduleAutoHide, setHudAwake]);
+
+  // 点击/轻触/移动鼠标唤醒极简控制栏
+  const wakeHud = useCallback(() => {
+    if (!isRunning || anySheetOpen) return;
+    setHudAwake(true);
+    scheduleAutoHide(AUTO_HIDE_AFTER_WAKE_MS);
+  }, [isRunning, anySheetOpen, scheduleAutoHide, setHudAwake]);
+
+  const showFullChrome = !isRunning && !zenMode;
+  const hudVisible = !isRunning ? !zenMode : hudAwake || anySheetOpen;
 
   const handleToggleCompanion = () => {
     const next = !showCompanion;
@@ -93,10 +146,12 @@ export function FocusView({ formFactor }: FocusViewProps) {
     }
     if (snapshot.status === 'paused') {
       resume();
+      setRippleNonce((n) => n + 1);
       triggerTactile('press');
       return;
     }
     start();
+    setRippleNonce((n) => n + 1);
     triggerTactile('press');
     if (soundChimeEnabled) playChime('start');
   };
@@ -121,7 +176,7 @@ export function FocusView({ formFactor }: FocusViewProps) {
       {
         timeText: formattedTime,
         phaseLabel,
-        taskTitle: activeTaskTitle,
+        taskTitle: activeLabel,
         isRunning,
       },
       {
@@ -144,13 +199,22 @@ export function FocusView({ formFactor }: FocusViewProps) {
     }
   };
 
-  const actionControls = (
-    <div className="flex items-center justify-center gap-3">
+  // 运行态极简控制栏（点击唤醒后浮现）
+  const controlsBlock = (
+    <div
+      className={cn(
+        'flex items-center justify-center gap-3 transition-all duration-500 ease-out',
+        hudVisible
+          ? 'opacity-100 translate-y-0 pointer-events-auto'
+          : 'opacity-0 translate-y-3 pointer-events-none',
+      )}
+    >
       {!isIdle && (
         <Button
           variant="subtle"
           size="icon"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             reset();
             triggerTactile('reset');
           }}
@@ -164,8 +228,11 @@ export function FocusView({ formFactor }: FocusViewProps) {
       <Button
         variant={isRunning ? 'secondary' : 'primary'}
         size="lg"
-        onClick={handlePrimaryAction}
-        className="min-w-[152px]"
+        onClick={(e) => {
+          e.stopPropagation();
+          handlePrimaryAction();
+        }}
+        className="min-w-[148px]"
       >
         {isRunning ? (
           <>
@@ -189,7 +256,10 @@ export function FocusView({ formFactor }: FocusViewProps) {
         <Button
           variant="subtle"
           size="icon"
-          onClick={handleCompleteFlow}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleCompleteFlow();
+          }}
           aria-label="结束并记录心流"
           title="结束并记录"
         >
@@ -199,7 +269,8 @@ export function FocusView({ formFactor }: FocusViewProps) {
         <Button
           variant="subtle"
           size="icon"
-          onClick={() => {
+          onClick={(e) => {
+            e.stopPropagation();
             skip();
             triggerTactile('detent');
           }}
@@ -212,86 +283,83 @@ export function FocusView({ formFactor }: FocusViewProps) {
     </div>
   );
 
+  // 克制底部工具条：空闲仅保留核心 3 项（声景 / 表盘 / 呼吸），运行唤醒仅保留声景与表盘
   const utilityBar = (
-    <div className="flex items-center justify-center gap-1 flex-wrap">
+    <div
+      className={cn(
+        'flex items-center justify-center gap-1.5 flex-wrap transition-all duration-500 ease-out',
+        hudVisible
+          ? 'opacity-100 translate-y-0 pointer-events-auto'
+          : 'opacity-0 translate-y-2 pointer-events-none',
+      )}
+    >
       <button
         type="button"
-        onClick={() => {
+        onClick={(e) => {
+          e.stopPropagation();
           triggerTactile('detent');
-          void toggleSound();
+          setSoundSheetOpen(true);
         }}
         className={cn(
-          'inline-flex items-center gap-2 min-h-[36px] px-3 rounded-lg text-xs border cursor-pointer transition-all',
+          'inline-flex items-center gap-2 min-h-[36px] px-3.5 rounded-full text-xs border cursor-pointer transition-all',
           soundEnabled
-            ? 'bg-[var(--surface-2)] border-[var(--hairline-strong)] text-[var(--ink-1)]'
-            : 'bg-transparent border-transparent text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
+            ? 'surface-panel border-[var(--hairline-strong)] text-[var(--ink-1)]'
+            : 'border-transparent text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
         )}
       >
-        <span className="inline-flex items-end gap-[2px] h-3">
-          {[0, 1, 2].map((idx) => (
-            <span
-              key={idx}
-              className={cn(
-                'w-[2px] rounded-full transition-colors',
-                soundEnabled
-                  ? 'h-full bg-[var(--accent-break)] animate-level'
-                  : 'h-1.5 bg-current opacity-60',
-              )}
-              style={{ animationDelay: `${idx * 0.22}s` }}
-            />
-          ))}
-        </span>
-        {soundEnabled ? '声景开' : '声景'}
+        {soundEnabled ? (
+          <span className="inline-flex items-end gap-[2px] h-3">
+            {[0, 1, 2].map((idx) => (
+              <span
+                key={idx}
+                className="w-[2px] h-full rounded-full bg-[var(--accent-break)] animate-level"
+                style={{ animationDelay: `${idx * 0.22}s` }}
+              />
+            ))}
+          </span>
+        ) : (
+          <AudioLines className="h-3.5 w-3.5" />
+        )}
+        声景
       </button>
 
       <button
         type="button"
-        onClick={() => {
+        onClick={(e) => {
+          e.stopPropagation();
           triggerTactile('detent');
           setClockPickerOpen(true);
         }}
-        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
+        className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
         title="切换表盘样式 (C)"
       >
         <Watch className="h-3.5 w-3.5" />
         表盘
       </button>
 
-      <button
-        type="button"
-        onClick={() => {
-          triggerTactile('detent');
-          setBreathingOpen(true);
-        }}
-        className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
-      >
-        <Wind className="h-3.5 w-3.5" />
-        呼吸
-      </button>
-
-      <button
-        type="button"
-        onClick={() => {
-          triggerTactile('detent');
-          toggleZenMode();
-        }}
-        className={cn(
-          'inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs cursor-pointer transition-colors',
-          zenMode
-            ? 'bg-[var(--surface-2)] text-[var(--ink-1)] border border-[var(--hairline-strong)]'
-            : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
-        )}
-        title="快捷键 F"
-      >
-        {zenMode ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-        {zenMode ? '退出沉浸' : '沉浸'}
-      </button>
-
-      {supportsPiP && !isLandscapePhone && (
+      {!isRunning && (
         <button
           type="button"
-          onClick={() => void handleTogglePiP()}
-          className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
+          onClick={(e) => {
+            e.stopPropagation();
+            triggerTactile('detent');
+            setBreathingOpen(true);
+          }}
+          className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
+        >
+          <Wind className="h-3.5 w-3.5" />
+          呼吸
+        </button>
+      )}
+
+      {!isRunning && supportsPiP && !isLandscapePhone && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            void handleTogglePiP();
+          }}
+          className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
           title="悬浮迷你计时窗"
         >
           <PictureInPicture2 className="h-3.5 w-3.5" />
@@ -299,17 +367,19 @@ export function FocusView({ formFactor }: FocusViewProps) {
         </button>
       )}
 
-      {!zenMode && formFactor === 'desktop' && (
+      {showFullChrome && formFactor === 'desktop' && (
         <button
           type="button"
-          onClick={handleToggleCompanion}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleToggleCompanion();
+          }}
           className={cn(
-            'hidden xl:inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-xs cursor-pointer transition-colors',
+            'hidden xl:inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs cursor-pointer transition-colors',
             showCompanion
-              ? 'bg-[var(--surface-2)] text-[var(--ink-1)] border border-[var(--hairline-strong)]'
+              ? 'surface-panel text-[var(--ink-1)] border border-[var(--hairline-strong)]'
               : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
           )}
-          title="展开/收起专注搭档栏"
         >
           <PanelRight className="h-3.5 w-3.5" />
           搭档栏
@@ -318,11 +388,36 @@ export function FocusView({ formFactor }: FocusViewProps) {
     </div>
   );
 
-  // 安卓手机横屏：左右分栏「博朗桌面时钟模式」
+  // 点击屏幕空白或移动鼠标唤醒 HUD
+  const interactionHandlers = {
+    onPointerDown: () => {
+      if (isRunning && !hudAwake) {
+        wakeHud();
+      } else if (isRunning && hudAwake) {
+        scheduleAutoHide(AUTO_HIDE_AFTER_WAKE_MS);
+      }
+    },
+    onMouseMove: (event: React.MouseEvent) => {
+      if (formFactor === 'desktop' && isRunning && (Math.abs(event.movementX) > 2 || Math.abs(event.movementY) > 2)) {
+        wakeHud();
+      }
+    },
+  };
+
+  // 横屏桌面时钟模式
   if (isLandscapePhone) {
     return (
-      <div className="relative flex flex-row items-center justify-center gap-6 lg:gap-10 min-h-full w-full px-5 py-3">
-        <div className="shrink-0">
+      <div
+        {...interactionHandlers}
+        className="relative flex flex-row items-center justify-center gap-6 lg:gap-10 min-h-full w-full px-5 py-3"
+      >
+        <div className="relative shrink-0">
+          {rippleNonce > 0 && (
+            <span
+              key={rippleNonce}
+              className="start-ripple pointer-events-none absolute inset-0 rounded-full border border-[var(--accent)]/60"
+            />
+          )}
           <ClockFaceRenderer
             clockFace={clockFace}
             formattedTime={formattedTime}
@@ -342,20 +437,23 @@ export function FocusView({ formFactor }: FocusViewProps) {
           />
         </div>
 
-        <div className="flex flex-col items-center gap-4 min-w-[240px] max-w-[340px]">
-          {!zenMode && (
-            <>
-              <ModeSelector
-                mode={snapshot.mode}
-                phase={snapshot.phase}
-                disabled={!isIdle}
-                onSelectMode={selectMode}
-                onSelectPhase={selectPhase}
-              />
-              <ActiveTaskPill />
-            </>
-          )}
-          {actionControls}
+        <div className="flex flex-col items-center gap-4 min-w-[230px] max-w-[330px]">
+          <div
+            className={cn(
+              'flex flex-col items-center gap-2.5 transition-all duration-500',
+              showFullChrome ? 'opacity-100' : 'opacity-0 pointer-events-none h-0 overflow-hidden',
+            )}
+          >
+            <ModeSelector
+              mode={snapshot.mode}
+              phase={snapshot.phase}
+              disabled={!isIdle}
+              onSelectMode={selectMode}
+              onSelectPhase={selectPhase}
+            />
+            <ActiveTaskPill />
+          </div>
+          {controlsBlock}
           {utilityBar}
         </div>
 
@@ -366,18 +464,21 @@ export function FocusView({ formFactor }: FocusViewProps) {
           onSelect={setClockFace}
           onClose={() => setClockPickerOpen(false)}
         />
+        <SoundQuickSheet open={soundSheetOpen} onClose={() => setSoundSheetOpen(false)} />
       </div>
     );
   }
 
-  // 常规竖屏（手机 / 平板）与桌面单/双栏自适应工作台
   return (
-    <div className="flex min-h-full w-full justify-center">
+    <div {...interactionHandlers} className="flex min-h-full w-full justify-center">
       <div className="relative flex-1 flex flex-col items-center justify-center min-h-full px-4 py-4 sm:py-6">
+        {/* 顶部模式与意图（专注开始后柔和淡出，保持占位避免表盘跳动） */}
         <div
           className={cn(
-            'flex flex-col items-center gap-2.5 sm:gap-3 mb-4 sm:mb-6 transition-all duration-300',
-            zenMode && 'opacity-0 -translate-y-2 pointer-events-none h-0 mb-0 overflow-hidden',
+            'flex flex-col items-center gap-2.5 sm:gap-3 mb-4 sm:mb-6 transition-all duration-500 ease-out',
+            showFullChrome
+              ? 'opacity-100 translate-y-0 pointer-events-auto'
+              : 'opacity-0 -translate-y-2 pointer-events-none',
           )}
         >
           <ModeSelector
@@ -390,29 +491,50 @@ export function FocusView({ formFactor }: FocusViewProps) {
           <ActiveTaskPill />
         </div>
 
-        <ClockFaceRenderer
-          clockFace={clockFace}
-          formattedTime={formattedTime}
-          displayMs={view.displayMs}
-          phaseLabel={phaseLabel}
-          phase={snapshot.phase}
-          status={snapshot.status}
-          progress={view.progress}
-          remainingMs={view.remainingMs}
-          durationMs={snapshot.durationMs}
-          isStopwatch={view.isStopwatch}
-          cycleCount={snapshot.completedFocusInCycle}
-          cyclesTotal={cyclesTotal}
-          onAdjust={adjustDuration}
-          onSetMinutes={setDurationMinutes}
-        />
+        {/* 核心钟表（点击任意区域即可唤醒控制栏） */}
+        <div className="relative flex items-center justify-center w-full">
+          {rippleNonce > 0 && (
+            <span
+              key={rippleNonce}
+              className="start-ripple pointer-events-none absolute w-[260px] h-[260px] sm:w-[320px] sm:h-[320px] rounded-full border border-[var(--accent)]/55"
+            />
+          )}
+          <ClockFaceRenderer
+            clockFace={clockFace}
+            formattedTime={formattedTime}
+            displayMs={view.displayMs}
+            phaseLabel={phaseLabel}
+            phase={snapshot.phase}
+            status={snapshot.status}
+            progress={view.progress}
+            remainingMs={view.remainingMs}
+            durationMs={snapshot.durationMs}
+            isStopwatch={view.isStopwatch}
+            cycleCount={snapshot.completedFocusInCycle}
+            cyclesTotal={cyclesTotal}
+            onAdjust={adjustDuration}
+            onSetMinutes={setDurationMinutes}
+          />
+        </div>
 
-        <div className="mt-4 sm:mt-6">{actionControls}</div>
+        {/* 控制按钮（专注开始后隐去，轻触唤醒） */}
+        <div className="mt-4 sm:mt-6">{controlsBlock}</div>
 
-        <div className="mt-5 sm:mt-7">{utilityBar}</div>
+        {/* 底部轻量入口 */}
+        <div className="mt-4 sm:mt-6">{utilityBar}</div>
 
-        {!zenMode && formFactor === 'desktop' && (
-          <div className="hidden lg:flex items-center gap-3.5 text-[11px] text-[var(--ink-3)] mt-5 flex-wrap justify-center">
+        {/* 极简轻触唤醒提示（仅运行且 HUD 隐藏时微弱出现） */}
+        <div
+          className={cn(
+            'h-5 mt-3 text-[11px] text-[var(--ink-3)] tracking-wider transition-opacity duration-700 pointer-events-none',
+            isRunning && !hudAwake ? 'opacity-50' : 'opacity-0',
+          )}
+        >
+          {formFactor === 'desktop' ? '移动鼠标或点击唤醒控制' : '轻触屏幕唤醒控制'}
+        </div>
+
+        {showFullChrome && formFactor === 'desktop' && (
+          <div className="hidden lg:flex items-center gap-3.5 text-[11px] text-[var(--ink-3)] mt-2 flex-wrap justify-center">
             <span className="inline-flex items-center gap-1.5">
               <kbd className="kbd-cap">Space</kbd> 开始/暂停
             </span>
@@ -420,16 +542,10 @@ export function FocusView({ formFactor }: FocusViewProps) {
               <kbd className="kbd-cap">C</kbd> 换表盘
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <kbd className="kbd-cap">↑↓</kbd> 调时
-            </span>
-            <span className="inline-flex items-center gap-1.5">
               <kbd className="kbd-cap">M</kbd> 声景
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <kbd className="kbd-cap">F</kbd> 沉浸
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className="kbd-cap">1–5</kbd> 切页
+              <kbd className="kbd-cap">1–4</kbd> 切页
             </span>
           </div>
         )}
@@ -441,10 +557,10 @@ export function FocusView({ formFactor }: FocusViewProps) {
           onSelect={setClockFace}
           onClose={() => setClockPickerOpen(false)}
         />
+        <SoundQuickSheet open={soundSheetOpen} onClose={() => setSoundSheetOpen(false)} />
       </div>
 
-      {/* 电脑宽屏可折叠搭档栏 */}
-      {!zenMode && showCompanion && formFactor === 'desktop' && <FocusCompanionPanel />}
+      {showFullChrome && showCompanion && formFactor === 'desktop' && <FocusCompanionPanel />}
     </div>
   );
 }
