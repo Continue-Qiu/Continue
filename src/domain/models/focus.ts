@@ -8,6 +8,8 @@ export type ThemeId = 'obsidian' | 'forest' | 'paper';
 
 export type AmbientBackdropMode = 'off' | 'subtle' | 'immersive';
 
+export type AmbientStyleId = 'silk' | 'glow';
+
 export type ClockFaceId =
   | 'chronograph'
   | 'flip'

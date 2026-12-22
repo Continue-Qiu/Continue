@@ -7,17 +7,17 @@ import {
   Play,
   RotateCcw,
   SkipForward,
+  SlidersHorizontal,
   Watch,
   Wind,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getModePreset } from '@/domain/engine/timerEngine';
-import { ActiveTaskPill } from '@/features/focus/components/ActiveTaskPill';
 import { BreathingModal } from '@/features/focus/components/BreathingModal';
 import { ClockFaceRenderer } from '@/features/focus/components/clocks/ClockFaceRenderer';
 import { ClockStyleSheet } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { FocusCompanionPanel } from '@/features/focus/components/FocusCompanionPanel';
-import { ModeSelector } from '@/features/focus/components/ModeSelector';
+import { SessionSheet, SessionStatusLine } from '@/features/focus/components/SessionSetup';
 import { SoundQuickSheet } from '@/features/focus/components/SoundQuickSheet';
 import { useTimerDisplay } from '@/features/focus/hooks/useTimerTicker';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
@@ -29,7 +29,6 @@ import { readStorage, writeStorage } from '@/infrastructure/storage/localReposit
 import { STORAGE_KEYS } from '@/infrastructure/storage/storageKeys';
 import { platform } from '@/platform';
 import type { DeviceFormFactor } from '@/platform/types';
-import { Button } from '@/shared/components/Button';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { cn } from '@/shared/utils/cn';
 
@@ -40,10 +39,48 @@ interface FocusViewProps {
 const AUTO_HIDE_AFTER_START_MS = 2200;
 const AUTO_HIDE_AFTER_WAKE_MS = 4500;
 
+/** 各端为悬浮导航预留的上下留白（主画布已包含系统安全区） */
+const STAGE_PADDING: Record<DeviceFormFactor, { top: string; bottom: string }> = {
+  phone: { top: '56px', bottom: '80px' },
+  'phone-landscape': { top: '12px', bottom: '12px' },
+  tablet: { top: '26px', bottom: '36px' },
+  desktop: { top: '74px', bottom: '36px' },
+};
+
+interface DockButtonProps {
+  label: string;
+  title?: string;
+  icon: ReactNode;
+  onClick: () => void;
+  on?: boolean;
+  dot?: boolean;
+  className?: string;
+}
+
+function DockButton({ label, title, icon, onClick, on, dot, className }: DockButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={title ?? label}
+      data-on={on ? 'true' : undefined}
+      className={cn('dock-btn', className)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      {icon}
+      {dot && <span className="dock-btn-dot" />}
+    </button>
+  );
+}
+
 export function FocusView({ formFactor }: FocusViewProps) {
   const [breathingOpen, setBreathingOpen] = useState(false);
   const [clockPickerOpen, setClockPickerOpen] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
+  const [sessionSheetOpen, setSessionSheetOpen] = useState(false);
   const [rippleNonce, setRippleNonce] = useState(0);
   const [showCompanion, setShowCompanion] = useState<boolean>(() =>
     readStorage<boolean>(`${STORAGE_KEYS.ui}.companion`, false),
@@ -79,10 +116,12 @@ export function FocusView({ formFactor }: FocusViewProps) {
       : modePreset.cyclesBeforeLongBreak;
 
   const isRunning = snapshot.status === 'running';
+  const isPaused = snapshot.status === 'paused';
   const isIdle = snapshot.status === 'idle';
   const isLandscapePhone = formFactor === 'phone-landscape';
+  const isDesktop = formFactor === 'desktop';
   const supportsPiP = platform.getCapabilities().supportsDocumentPiP;
-  const anySheetOpen = breathingOpen || clockPickerOpen || soundSheetOpen;
+  const anySheetOpen = breathingOpen || clockPickerOpen || soundSheetOpen || sessionSheetOpen;
 
   // 自动隐藏定时器（专注运行后只留纯粹钟表与动态背景，点击任意位置丝滑唤醒）
   const hideTimerRef = useRef<number | null>(null);
@@ -121,15 +160,14 @@ export function FocusView({ formFactor }: FocusViewProps) {
     return clearHideTimer;
   }, [isRunning, anySheetOpen, zenMode, clearHideTimer, scheduleAutoHide, setHudAwake]);
 
-  // 点击/轻触/移动鼠标唤醒极简控制栏
   const wakeHud = useCallback(() => {
     if (!isRunning || anySheetOpen) return;
     setHudAwake(true);
     scheduleAutoHide(AUTO_HIDE_AFTER_WAKE_MS);
   }, [isRunning, anySheetOpen, scheduleAutoHide, setHudAwake]);
 
-  const showFullChrome = !isRunning && !zenMode;
   const hudVisible = !isRunning ? !zenMode : hudAwake || anySheetOpen;
+  const statusDimmed = (isRunning && !hudVisible) || zenMode;
 
   const handleToggleCompanion = () => {
     const next = !showCompanion;
@@ -144,7 +182,7 @@ export function FocusView({ formFactor }: FocusViewProps) {
       triggerTactile('press');
       return;
     }
-    if (snapshot.status === 'paused') {
+    if (isPaused) {
       resume();
       setRippleNonce((n) => n + 1);
       triggerTactile('press');
@@ -199,193 +237,236 @@ export function FocusView({ formFactor }: FocusViewProps) {
     }
   };
 
-  // 运行态极简控制栏（点击唤醒后浮现）
-  const controlsBlock = (
-    <div
-      className={cn(
-        'flex items-center justify-center gap-3 transition-all duration-500 ease-out',
-        hudVisible
-          ? 'opacity-100 translate-y-0 pointer-events-auto'
-          : 'opacity-0 translate-y-3 pointer-events-none',
-      )}
-    >
-      {!isIdle && (
-        <Button
-          variant="subtle"
-          size="icon"
-          onClick={(e) => {
-            e.stopPropagation();
-            reset();
-            triggerTactile('reset');
-          }}
-          aria-label="重置计时"
-          title="重置 (R)"
-        >
-          <RotateCcw className="h-4 w-4" />
-        </Button>
-      )}
+  const openSheet = (open: (value: boolean) => void) => {
+    triggerTactile('detent');
+    open(true);
+  };
 
-      <Button
-        variant={isRunning ? 'secondary' : 'primary'}
-        size="lg"
-        onClick={(e) => {
-          e.stopPropagation();
-          handlePrimaryAction();
-        }}
-        className="min-w-[148px]"
-      >
-        {isRunning ? (
-          <>
-            <Pause className="h-4 w-4 fill-current" />
-            <span>暂停</span>
-          </>
-        ) : snapshot.status === 'paused' ? (
-          <>
-            <Play className="h-4 w-4 fill-current" />
-            <span>继续</span>
-          </>
-        ) : (
-          <>
-            <Play className="h-4 w-4 fill-current" />
-            <span>{snapshot.phase === 'focus' ? '开始专注' : '开始休息'}</span>
-          </>
-        )}
-      </Button>
-
-      {!isIdle && view.isStopwatch ? (
-        <Button
-          variant="subtle"
-          size="icon"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleCompleteFlow();
-          }}
-          aria-label="结束并记录心流"
-          title="结束并记录"
-        >
-          <Check className="h-4 w-4 text-[var(--accent-break)]" />
-        </Button>
-      ) : !isIdle ? (
-        <Button
-          variant="subtle"
-          size="icon"
-          onClick={(e) => {
-            e.stopPropagation();
-            skip();
-            triggerTactile('detent');
-          }}
-          aria-label="跳过当前阶段"
-          title="跳过到下一阶段"
-        >
-          <SkipForward className="h-4 w-4" />
-        </Button>
-      ) : null}
-    </div>
-  );
-
-  // 克制底部工具条：空闲仅保留核心 3 项（声景 / 表盘 / 呼吸），运行唤醒仅保留声景与表盘
-  const utilityBar = (
-    <div
-      className={cn(
-        'flex items-center justify-center gap-1.5 flex-wrap transition-all duration-500 ease-out',
-        hudVisible
-          ? 'opacity-100 translate-y-0 pointer-events-auto'
-          : 'opacity-0 translate-y-2 pointer-events-none',
-      )}
-    >
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          triggerTactile('detent');
-          setSoundSheetOpen(true);
-        }}
-        className={cn(
-          'inline-flex items-center gap-2 min-h-[36px] px-3.5 rounded-full text-xs border cursor-pointer transition-all',
-          soundEnabled
-            ? 'surface-panel border-[var(--hairline-strong)] text-[var(--ink-1)]'
-            : 'border-transparent text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
-        )}
-      >
-        {soundEnabled ? (
-          <span className="inline-flex items-end gap-[2px] h-3">
+  // ---------- 悬浮胶囊 Dock ----------
+  const soundButton = (
+    <DockButton
+      label={soundEnabled ? '声景（播放中）' : '声景'}
+      title="声景 (M 静音)"
+      on={soundEnabled}
+      onClick={() => openSheet(setSoundSheetOpen)}
+      icon={
+        soundEnabled ? (
+          <span className="inline-flex items-end gap-[2.5px] h-4">
             {[0, 1, 2].map((idx) => (
               <span
                 key={idx}
-                className="w-[2px] h-full rounded-full bg-[var(--accent-break)] animate-level"
+                className="w-[2.5px] h-full rounded-full bg-current animate-level"
                 style={{ animationDelay: `${idx * 0.22}s` }}
               />
             ))}
           </span>
         ) : (
-          <AudioLines className="h-3.5 w-3.5" />
-        )}
-        声景
-      </button>
+          <AudioLines className="h-[18px] w-[18px]" />
+        )
+      }
+    />
+  );
 
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          triggerTactile('detent');
-          setClockPickerOpen(true);
+  const clockButton = (
+    <DockButton
+      label="表盘样式"
+      title="切换表盘 (C)"
+      onClick={() => openSheet(setClockPickerOpen)}
+      icon={<Watch className="h-[18px] w-[18px]" />}
+    />
+  );
+
+  const primaryButton = (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        handlePrimaryAction();
+      }}
+      title="开始 / 暂停 (Space)"
+      className={cn(
+        'inline-flex items-center justify-center gap-2 h-12 px-6 mx-1 rounded-full text-sm font-medium cursor-pointer select-none transition-all duration-200 ease-out active:scale-[0.97]',
+        isLandscapePhone ? 'min-w-[120px]' : 'min-w-[132px] sm:min-w-[156px]',
+        isRunning
+          ? 'bg-[var(--surface-2)] text-[var(--ink-1)] border border-[var(--hairline-strong)] hover:bg-[var(--surface-3)]'
+          : 'bg-[var(--accent)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_20px_-8px_var(--accent)]',
+      )}
+    >
+      {isRunning ? (
+        <>
+          <Pause className="h-4 w-4 fill-current" />
+          <span>暂停</span>
+        </>
+      ) : isPaused ? (
+        <>
+          <Play className="h-4 w-4 fill-current" />
+          <span>继续</span>
+        </>
+      ) : (
+        <>
+          <Play className="h-4 w-4 fill-current" />
+          <span>{snapshot.phase === 'focus' ? '开始专注' : '开始休息'}</span>
+        </>
+      )}
+    </button>
+  );
+
+  const leftGroup = isIdle ? (
+    <>
+      {soundButton}
+      {clockButton}
+    </>
+  ) : (
+    <>
+      {soundButton}
+      <DockButton
+        label="重置计时"
+        title="重置 (R)"
+        onClick={() => {
+          reset();
+          triggerTactile('reset');
         }}
-        className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
-        title="切换表盘样式 (C)"
-      >
-        <Watch className="h-3.5 w-3.5" />
-        表盘
-      </button>
+        icon={<RotateCcw className="h-[18px] w-[18px]" />}
+      />
+    </>
+  );
 
-      {!isRunning && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
+  const rightGroup = isIdle ? (
+    <>
+      <DockButton
+        label="呼吸引导"
+        onClick={() => openSheet(setBreathingOpen)}
+        icon={<Wind className="h-[18px] w-[18px]" />}
+      />
+      <DockButton
+        label="本次专注设置"
+        title="模式 · 标签 · 意图"
+        onClick={() => openSheet(setSessionSheetOpen)}
+        icon={<SlidersHorizontal className="h-[18px] w-[18px]" />}
+      />
+    </>
+  ) : (
+    <>
+      {view.isStopwatch ? (
+        <DockButton
+          label="结束并记录心流"
+          onClick={handleCompleteFlow}
+          icon={<Check className="h-[18px] w-[18px] text-[var(--accent-break)]" />}
+        />
+      ) : (
+        <DockButton
+          label="跳过当前阶段"
+          onClick={() => {
+            skip();
             triggerTactile('detent');
-            setBreathingOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
-        >
-          <Wind className="h-3.5 w-3.5" />
-          呼吸
-        </button>
+          icon={<SkipForward className="h-[18px] w-[18px]" />}
+        />
       )}
+      {clockButton}
+    </>
+  );
 
-      {!isRunning && supportsPiP && !isLandscapePhone && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            void handleTogglePiP();
-          }}
-          className="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)] cursor-pointer transition-colors"
-          title="悬浮迷你计时窗"
-        >
-          <PictureInPicture2 className="h-3.5 w-3.5" />
-          悬浮窗
-        </button>
-      )}
+  const desktopExtras =
+    isIdle && isDesktop && !zenMode ? (
+      <>
+        {supportsPiP && (
+          <DockButton
+            label="悬浮迷你计时窗"
+            className="hidden sm:inline-flex"
+            onClick={() => void handleTogglePiP()}
+            icon={<PictureInPicture2 className="h-[18px] w-[18px]" />}
+          />
+        )}
+        <DockButton
+          label={showCompanion ? '收起搭档栏' : '展开搭档栏'}
+          className="hidden xl:inline-flex"
+          on={showCompanion}
+          dot={showCompanion}
+          onClick={handleToggleCompanion}
+          icon={<PanelRight className="h-[18px] w-[18px]" />}
+        />
+      </>
+    ) : null;
 
-      {showFullChrome && formFactor === 'desktop' && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleToggleCompanion();
-          }}
-          className={cn(
-            'hidden xl:inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full text-xs cursor-pointer transition-colors',
-            showCompanion
-              ? 'surface-panel text-[var(--ink-1)] border border-[var(--hairline-strong)]'
-              : 'text-[var(--ink-3)] hover:text-[var(--ink-2)] hover:bg-[var(--surface-1)]',
-          )}
-        >
-          <PanelRight className="h-3.5 w-3.5" />
-          搭档栏
-        </button>
-      )}
+  const dock = (
+    <div className="relative flex items-center justify-center">
+      <div
+        className={cn(
+          'focus-dock inline-flex items-center gap-0.5 p-1.5 rounded-full transition-all duration-500 ease-out',
+          hudVisible
+            ? 'opacity-100 translate-y-0 scale-100'
+            : 'opacity-0 translate-y-4 scale-[0.97] pointer-events-none',
+        )}
+      >
+        {leftGroup}
+        {primaryButton}
+        {rightGroup}
+        {desktopExtras && <span className="hidden sm:block w-px h-6 bg-[var(--hairline)] mx-1" />}
+        {desktopExtras}
+      </div>
+
+      {/* 控制层休眠时，原位浮现极淡的唤醒提示 */}
+      <span
+        className={cn(
+          'absolute inset-0 flex items-center justify-center text-[11px] tracking-[0.2em] text-[var(--ink-3)] pointer-events-none transition-opacity duration-700',
+          isRunning && !hudVisible && !zenMode ? 'opacity-45 delay-500' : 'opacity-0',
+        )}
+      >
+        {isDesktop ? '移动鼠标唤醒控制' : '轻触屏幕唤醒控制'}
+      </span>
     </div>
+  );
+
+  const statusLine = (
+    <SessionStatusLine
+      mode={snapshot.mode}
+      phase={snapshot.phase}
+      dimmed={statusDimmed}
+      onOpen={() => setSessionSheetOpen(true)}
+    />
+  );
+
+  const clock = (compact: boolean) => (
+    <ClockFaceRenderer
+      clockFace={clockFace}
+      formattedTime={formattedTime}
+      displayMs={view.displayMs}
+      phaseLabel={phaseLabel}
+      phase={snapshot.phase}
+      status={snapshot.status}
+      progress={view.progress}
+      remainingMs={view.remainingMs}
+      durationMs={snapshot.durationMs}
+      isStopwatch={view.isStopwatch}
+      cycleCount={snapshot.completedFocusInCycle}
+      cyclesTotal={cyclesTotal}
+      compact={compact}
+      onAdjust={adjustDuration}
+      onSetMinutes={setDurationMinutes}
+    />
+  );
+
+  const sheets = (
+    <>
+      <BreathingModal open={breathingOpen} onClose={() => setBreathingOpen(false)} />
+      <ClockStyleSheet
+        open={clockPickerOpen}
+        value={clockFace}
+        onSelect={setClockFace}
+        onClose={() => setClockPickerOpen(false)}
+      />
+      <SoundQuickSheet open={soundSheetOpen} onClose={() => setSoundSheetOpen(false)} />
+      <SessionSheet
+        open={sessionSheetOpen}
+        onClose={() => setSessionSheetOpen(false)}
+        mode={snapshot.mode}
+        phase={snapshot.phase}
+        locked={!isIdle}
+        onSelectMode={selectMode}
+        onSelectPhase={selectPhase}
+      />
+    </>
   );
 
   // 点击屏幕空白或移动鼠标唤醒 HUD
@@ -398,18 +479,22 @@ export function FocusView({ formFactor }: FocusViewProps) {
       }
     },
     onMouseMove: (event: React.MouseEvent) => {
-      if (formFactor === 'desktop' && isRunning && (Math.abs(event.movementX) > 2 || Math.abs(event.movementY) > 2)) {
+      if (
+        isDesktop &&
+        isRunning &&
+        (Math.abs(event.movementX) > 2 || Math.abs(event.movementY) > 2)
+      ) {
         wakeHud();
       }
     },
   };
 
-  // 横屏桌面时钟模式
+  // 手机横屏：左钟表 + 右侧状态与 Dock
   if (isLandscapePhone) {
     return (
       <div
         {...interactionHandlers}
-        className="relative flex flex-row items-center justify-center gap-6 lg:gap-10 min-h-full w-full px-5 py-3"
+        className="relative flex flex-row items-center justify-center gap-6 lg:gap-10 h-full min-h-full w-full px-5 py-3"
       >
         <div className="relative shrink-0">
           {rippleNonce > 0 && (
@@ -418,149 +503,50 @@ export function FocusView({ formFactor }: FocusViewProps) {
               className="start-ripple pointer-events-none absolute inset-0 rounded-full border border-[var(--accent)]/60"
             />
           )}
-          <ClockFaceRenderer
-            clockFace={clockFace}
-            formattedTime={formattedTime}
-            displayMs={view.displayMs}
-            phaseLabel={phaseLabel}
-            phase={snapshot.phase}
-            status={snapshot.status}
-            progress={view.progress}
-            remainingMs={view.remainingMs}
-            durationMs={snapshot.durationMs}
-            isStopwatch={view.isStopwatch}
-            cycleCount={snapshot.completedFocusInCycle}
-            cyclesTotal={cyclesTotal}
-            compact
-            onAdjust={adjustDuration}
-            onSetMinutes={setDurationMinutes}
-          />
+          {clock(true)}
         </div>
 
-        <div className="flex flex-col items-center gap-4 min-w-[230px] max-w-[330px]">
-          <div
-            className={cn(
-              'flex flex-col items-center gap-2.5 transition-all duration-500',
-              showFullChrome ? 'opacity-100' : 'opacity-0 pointer-events-none h-0 overflow-hidden',
-            )}
-          >
-            <ModeSelector
-              mode={snapshot.mode}
-              phase={snapshot.phase}
-              disabled={!isIdle}
-              onSelectMode={selectMode}
-              onSelectPhase={selectPhase}
-            />
-            <ActiveTaskPill />
-          </div>
-          {controlsBlock}
-          {utilityBar}
+        <div className="flex flex-col items-center gap-5 min-w-[240px] max-w-[340px]">
+          {statusLine}
+          {dock}
         </div>
 
-        <BreathingModal open={breathingOpen} onClose={() => setBreathingOpen(false)} />
-        <ClockStyleSheet
-          open={clockPickerOpen}
-          value={clockFace}
-          onSelect={setClockFace}
-          onClose={() => setClockPickerOpen(false)}
-        />
-        <SoundQuickSheet open={soundSheetOpen} onClose={() => setSoundSheetOpen(false)} />
+        {sheets}
       </div>
     );
   }
 
-  return (
-    <div {...interactionHandlers} className="flex min-h-full w-full justify-center">
-      <div className="relative flex-1 flex flex-col items-center justify-center min-h-full px-4 py-4 sm:py-6">
-        {/* 顶部模式与意图（专注开始后柔和淡出，保持占位避免表盘跳动） */}
-        <div
-          className={cn(
-            'flex flex-col items-center gap-2.5 sm:gap-3 mb-4 sm:mb-6 transition-all duration-500 ease-out',
-            showFullChrome
-              ? 'opacity-100 translate-y-0 pointer-events-auto'
-              : 'opacity-0 -translate-y-2 pointer-events-none',
-          )}
-        >
-          <ModeSelector
-            mode={snapshot.mode}
-            phase={snapshot.phase}
-            disabled={!isIdle}
-            onSelectMode={selectMode}
-            onSelectPhase={selectPhase}
-          />
-          <ActiveTaskPill />
-        </div>
+  const padding = STAGE_PADDING[formFactor];
 
-        {/* 核心钟表（点击任意区域即可唤醒控制栏） */}
-        <div className="relative flex items-center justify-center w-full">
+  return (
+    <div {...interactionHandlers} className="flex h-full min-h-full w-full justify-center">
+      <div
+        className="relative flex-1 flex flex-col items-center justify-between h-full min-h-full px-4"
+        style={{ paddingTop: padding.top, paddingBottom: padding.bottom }}
+      >
+        {/* 顶部：一行细字状态（模式 · 阶段 · 意图） */}
+        <header className="shrink-0 h-11 flex items-center justify-center w-full">
+          {statusLine}
+        </header>
+
+        {/* 中央：放大的主视觉钟表 */}
+        <div className="relative flex-1 min-h-0 w-full flex items-center justify-center py-3 sm:py-5">
           {rippleNonce > 0 && (
             <span
               key={rippleNonce}
-              className="start-ripple pointer-events-none absolute w-[260px] h-[260px] sm:w-[320px] sm:h-[320px] rounded-full border border-[var(--accent)]/55"
+              className="start-ripple pointer-events-none absolute w-[300px] h-[300px] sm:w-[420px] sm:h-[420px] rounded-full border border-[var(--accent)]/55"
             />
           )}
-          <ClockFaceRenderer
-            clockFace={clockFace}
-            formattedTime={formattedTime}
-            displayMs={view.displayMs}
-            phaseLabel={phaseLabel}
-            phase={snapshot.phase}
-            status={snapshot.status}
-            progress={view.progress}
-            remainingMs={view.remainingMs}
-            durationMs={snapshot.durationMs}
-            isStopwatch={view.isStopwatch}
-            cycleCount={snapshot.completedFocusInCycle}
-            cyclesTotal={cyclesTotal}
-            onAdjust={adjustDuration}
-            onSetMinutes={setDurationMinutes}
-          />
+          {clock(false)}
         </div>
 
-        {/* 控制按钮（专注开始后隐去，轻触唤醒） */}
-        <div className="mt-4 sm:mt-6">{controlsBlock}</div>
+        {/* 底部：悬浮胶囊 Dock */}
+        <footer className="shrink-0 w-full flex justify-center">{dock}</footer>
 
-        {/* 底部轻量入口 */}
-        <div className="mt-4 sm:mt-6">{utilityBar}</div>
-
-        {/* 极简轻触唤醒提示（仅运行且 HUD 隐藏时微弱出现） */}
-        <div
-          className={cn(
-            'h-5 mt-3 text-[11px] text-[var(--ink-3)] tracking-wider transition-opacity duration-700 pointer-events-none',
-            isRunning && !hudAwake ? 'opacity-50' : 'opacity-0',
-          )}
-        >
-          {formFactor === 'desktop' ? '移动鼠标或点击唤醒控制' : '轻触屏幕唤醒控制'}
-        </div>
-
-        {showFullChrome && formFactor === 'desktop' && (
-          <div className="hidden lg:flex items-center gap-3.5 text-[11px] text-[var(--ink-3)] mt-2 flex-wrap justify-center">
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className="kbd-cap">Space</kbd> 开始/暂停
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className="kbd-cap">C</kbd> 换表盘
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className="kbd-cap">M</kbd> 声景
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <kbd className="kbd-cap">1–4</kbd> 切页
-            </span>
-          </div>
-        )}
-
-        <BreathingModal open={breathingOpen} onClose={() => setBreathingOpen(false)} />
-        <ClockStyleSheet
-          open={clockPickerOpen}
-          value={clockFace}
-          onSelect={setClockFace}
-          onClose={() => setClockPickerOpen(false)}
-        />
-        <SoundQuickSheet open={soundSheetOpen} onClose={() => setSoundSheetOpen(false)} />
+        {sheets}
       </div>
 
-      {showFullChrome && showCompanion && formFactor === 'desktop' && <FocusCompanionPanel />}
+      {!isRunning && !zenMode && showCompanion && isDesktop && <FocusCompanionPanel />}
     </div>
   );
 }

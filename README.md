@@ -12,9 +12,9 @@
   - **极简巨幕 `Editorial`**：瑞士平面排版大号等宽数字与水平标尺
   - **点阵仪表 `Matrix`**：5×7 精密 SVG 像素点阵视窗与 24 格分段电平条
   - **刻度容器 `Vessel`**：立式玻璃刻度槽与平缓升降液位
-- **全屏有机模糊动态背景（`AmbientCanvas`）**：GPU 硬件加速 3 层柔和漂移光场 + 静态胶片颗粒层防 OLED 色带，支持 `关闭 / 柔和 / 沉浸` 三档调节，色彩温度与呼吸节奏随当前场景音与深浅主题实时联动。
-- **10 轨立体声离线声景引擎 + 8 套沉浸场景**：纯 Web Audio API 实时合成檐下雨幕、远雷低鸣、松林晚风、海岸潮汐、冬夜壁炉、午后咖啡、夜间列车、山涧溪流、深暖棕噪与心流谐振，无外部音频文件依赖，内置 8 套电影感场景预设及专注页快捷抽屉。
-- **专注运行态点击唤醒（Tap-to-Wake）**：开始专注 2.2 秒后自动平滑隐藏外围导航与多余按钮，仅留纯粹钟表与动态氛围（零布局抖动）；轻触屏幕 / 移动鼠标 / 按键立即唤醒精简控制栏，4.5 秒无操作后自动隐去。
+- **双引擎全屏动态背景（`AmbientCanvas`）**：同时内置**「哑光丝绒流体」**（二阶域扭曲慢速消光丝绸褶皱，切换场景无缝融色）与**「柔雾光晕」**（经典 3 层漂移径向模糊光场）两套引擎，支持 `关闭 / 柔和 / 沉浸` 三档浓度调节，色彩温度与呼吸节奏随当前场景音与深浅主题实时联动。
+- **10 轨立体声离线声景引擎 + 8 套整卡全铺丝绸流体场景**：纯 Web Audio API 实时合成檐下雨幕、远雷低鸣、松林晚风、海岸潮汐、冬夜壁炉、午后咖啡、夜间列车、山涧溪流、深暖棕噪与心流谐振，无外部音频文件依赖；8 张场景卡采用整卡全铺丝绸极光流体渲染，并内置专注页快捷抽屉。
+- **沉浸极简三段式专注舞台 + 点击唤醒（Tap-to-Wake）**：顶部一行细字状态（模式 · 阶段 · 意图）+ 中央放大光学居中表盘 + 底部单一悬浮磨砂胶囊 Dock；开始专注 2.2 秒后自动平滑隐藏外围导航与控制层，轻触屏幕 / 移动鼠标 / 按键立即唤醒，4.5 秒无操作后自动隐去。
 - **三套哑光材质主题与全新纯白镂空品牌图标**：墨石 `Graphite`、素纸 `Alabaster`、松烟 `Moss`，自动同步 Android 原生状态栏配色与自适应图标（含 Android 13+ 单色主题图标）。
 - **物理微声学与触觉反馈**：拨盘棘轮 / 按键轻按 / 归位轻响 + 原生 `@capacitor/haptics` 马达震动；删除记录支持 Toast 一键「撤销」。
 - **三端深度自适应**：
@@ -36,7 +36,7 @@ App Shell (src/app)  →  Features (src/features)  →  Domain Engine (src/domai
 
 - 主导航（4 项）：`专注` · `声景` · `洞察` · `设置`
 - 包名：`com.continuefocus.app`
-- 版本：`v1.1.0` (`versionCode: 2`)
+- 版本：`v1.2.0` (`versionCode: 3`)
 - 原生插件：`@capacitor/app`、`@capacitor/haptics`、`@capacitor/status-bar`、`@capacitor/local-notifications`
 
 ## 文档与配置
@@ -51,7 +51,7 @@ App Shell (src/app)  →  Features (src/features)  →  Domain Engine (src/domai
 ```bash
 npm install
 npm run typecheck   # TypeScript 严格类型检查
-npm test            # Vitest 单元测试（15 项）
+npm test            # Vitest 单元测试（16 项）
 npm run build       # 构建 Web / PWA 生产包（dist/）
 ```
 
@@ -66,4 +66,4 @@ cd android && ./gradlew assembleRelease
 
 ## 安装包下载
 
-已签名的正式版 Android 安装包可通过本仓库 **Releases** 页面下载（`Continue-v1.1.0-release.apk`，附 SHA-256 校验文件）。
+已签名的正式版 Android 安装包可通过本仓库 **Releases** 页面下载（`Continue-v1.2.0-release.apk`，附 SHA-256 校验文件）。

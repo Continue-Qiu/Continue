@@ -1,7 +1,7 @@
 {
   "name": "continue-focus",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "description": "Continue — Local-first calm focus studio designed for PWA, Capacitor mobile, and Tauri desktop packaging.",
   "scripts": {

@@ -331,7 +331,7 @@ export function AppShell() {
                 void toggleSound();
               }}
               aria-label={soundEnabled ? '静音声景' : '开启声景'}
-              className="h-9 w-9 rounded-xl inline-flex items-center justify-center text-[var(--ink-3)] hover:bg-[var(--surface-1)]/60 cursor-pointer"
+              className="h-9 w-9 rounded-xl inline-flex items-center justify-center text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-[var(--surface-1)]/60 cursor-pointer"
             >
               <SoundLevelBars active={soundEnabled} />
             </button>
@@ -384,7 +384,7 @@ export function AppShell() {
                 void toggleSound();
               }}
               aria-label={soundEnabled ? '静音声景' : '开启声景'}
-              className="h-9 px-2 inline-flex items-center gap-1.5 text-[var(--ink-3)] cursor-pointer"
+              className="h-9 px-2 inline-flex items-center gap-1.5 text-[var(--ink-2)] hover:text-[var(--ink-1)] cursor-pointer"
             >
               <SoundLevelBars active={soundEnabled} />
             </button>
@@ -394,7 +394,7 @@ export function AppShell() {
 
       {/* 主内容画布：固定占位安全区，专注页内容全屏居中永不跳动 */}
       <main
-        className="relative z-10 h-full calm-scroll"
+        className="relative z-10 h-full calm-scroll transition-[padding] duration-500 ease-out"
         style={{
           paddingTop: useTopNav
             ? activeTab === 'focus'
@@ -410,7 +410,7 @@ export function AppShell() {
               ? 'calc(64px + var(--safe-bottom))'
               : 'var(--safe-bottom)',
           paddingLeft:
-            useRailNav && activeTab !== 'focus'
+            useRailNav && !navFadedOut
               ? profile.formFactor === 'phone-landscape'
                 ? 'calc(60px + var(--safe-left))'
                 : 'calc(76px + var(--safe-left))'
@@ -418,7 +418,10 @@ export function AppShell() {
           paddingRight: 'var(--safe-right)',
         }}
       >
-        <div key={activeTab} className="view-enter min-h-full">
+        <div
+          key={activeTab}
+          className={cn('view-enter', activeTab === 'focus' ? 'h-full' : 'min-h-full')}
+        >
           {activeTab === 'focus' && <FocusView formFactor={profile.formFactor} />}
           {activeTab === 'sound' && <SoundscapeView />}
           {activeTab === 'insights' && <InsightsView />}

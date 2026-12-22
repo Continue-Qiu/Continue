@@ -26,7 +26,7 @@ function FlipSegment({
 
   const cardSize = compact
     ? 'w-[clamp(76px,22dvh,104px)] h-[clamp(96px,28dvh,130px)] text-[clamp(44px,13dvh,64px)]'
-    : 'w-[clamp(108px,28vw,148px)] h-[clamp(132px,34vw,176px)] text-[clamp(58px,15vw,86px)]';
+    : 'w-[clamp(108px,min(28vw,19dvh),180px)] h-[clamp(132px,min(34vw,23dvh),216px)] text-[clamp(58px,min(15vw,10.5dvh),106px)]';
 
   const digitClass = 'tabular-nums font-medium tracking-[-0.04em] leading-none text-[var(--ink-1)]';
 
@@ -167,7 +167,7 @@ export function FlipClock({
             <div
               className={cn(
                 'flex flex-col justify-center gap-3',
-                compact ? 'h-[clamp(96px,28dvh,130px)]' : 'h-[clamp(132px,34vw,176px)]',
+                compact ? 'h-[clamp(96px,28dvh,130px)]' : 'h-[clamp(132px,min(34vw,23dvh),216px)]',
               )}
             >
               <span

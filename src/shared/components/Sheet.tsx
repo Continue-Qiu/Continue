@@ -35,7 +35,7 @@ export function Sheet({ open, onClose, title, subtitle, children, className }: S
       />
       <div
         className={cn(
-          'sheet-enter relative z-10 w-full sm:max-w-[440px] surface-card rounded-t-2xl sm:rounded-2xl p-6 safe-bottom-pad max-h-[88dvh] calm-scroll',
+          'sheet-enter relative z-10 w-full sm:max-w-[440px] surface-card sheet-surface rounded-t-2xl sm:rounded-2xl p-6 safe-bottom-pad max-h-[88dvh] calm-scroll',
           className,
         )}
       >

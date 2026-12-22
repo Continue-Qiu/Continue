@@ -1,7 +1,7 @@
 import { Check, Download, Minus, Plus, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { CLOCK_FACES, THEMES } from '@/domain/constants/presets';
-import type { AmbientBackdropMode } from '@/domain/models/focus';
+import type { AmbientBackdropMode, AmbientStyleId } from '@/domain/models/focus';
 import { ClockFacePreview } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
@@ -128,8 +128,10 @@ export function SettingsView() {
   const theme = useSettingsStore((state) => state.theme);
   const clockFace = useSettingsStore((state) => state.clockFace);
   const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
+  const ambientStyle = useSettingsStore((state) => state.ambientStyle);
   const setClockFace = useSettingsStore((state) => state.setClockFace);
   const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
+  const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
   const customDurations = useSettingsStore((state) => state.customDurations);
   const autoStartBreak = useSettingsStore((state) => state.autoStartBreak);
   const autoStartNextFocus = useSettingsStore((state) => state.autoStartNextFocus);
@@ -171,6 +173,7 @@ export function SettingsView() {
         theme: settingsState.theme,
         clockFace: settingsState.clockFace,
         ambientBackdrop: settingsState.ambientBackdrop,
+        ambientStyle: settingsState.ambientStyle,
         customDurations: settingsState.customDurations,
         autoStartBreak: settingsState.autoStartBreak,
         autoStartNextFocus: settingsState.autoStartNextFocus,
@@ -323,24 +326,45 @@ export function SettingsView() {
         </div>
       </section>
 
-      {/* 动态模糊背景控制 */}
-      <GlassCard className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-sm font-medium text-[var(--ink-1)]">模糊动态背景</div>
-          <div className="text-xs text-[var(--ink-3)] mt-0.5">
-            全屏铺满柔和有机光场，色彩与节奏实时随声景场景切换。
+      {/* 动态背景风格与浓度控制 */}
+      <GlassCard className="p-0 overflow-hidden divide-y divide-[var(--hairline)]">
+        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium text-[var(--ink-1)]">动态背景风格</div>
+            <div className="text-xs text-[var(--ink-3)] mt-0.5">
+              保留「哑光丝绒流体」与经典「柔雾漫移光晕」两套渲染效果，随时自由切换。
+            </div>
           </div>
+          <SegmentedControl<AmbientStyleId>
+            size="sm"
+            disabled={ambientBackdrop === 'off'}
+            options={[
+              { id: 'silk', label: '哑光丝绒' },
+              { id: 'glow', label: '柔雾光晕' },
+            ]}
+            value={ambientStyle}
+            onChange={setAmbientStyle}
+          />
         </div>
-        <SegmentedControl<AmbientBackdropMode>
-          size="sm"
-          options={[
-            { id: 'off', label: '关闭' },
-            { id: 'subtle', label: '柔和' },
-            { id: 'immersive', label: '沉浸' },
-          ]}
-          value={ambientBackdrop}
-          onChange={setAmbientBackdrop}
-        />
+
+        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium text-[var(--ink-1)]">动态背景浓度</div>
+            <div className="text-xs text-[var(--ink-3)] mt-0.5">
+              色彩温度与流动节奏实时联动当前声景场景。
+            </div>
+          </div>
+          <SegmentedControl<AmbientBackdropMode>
+            size="sm"
+            options={[
+              { id: 'off', label: '关闭' },
+              { id: 'subtle', label: '柔和' },
+              { id: 'immersive', label: '沉浸' },
+            ]}
+            value={ambientBackdrop}
+            onChange={setAmbientBackdrop}
+          />
+        </div>
       </GlassCard>
 
       {/* 钟表样式 */}

@@ -183,15 +183,27 @@
   padding-right: var(--safe-right);
 }
 
-/* 全屏有机模糊动态氛围舞台（GPU 合成层，零主线程卡顿） */
+/* 全屏动态氛围舞台（同时支持「哑光丝绒流体」与「经典柔雾光晕」两套引擎） */
 .ambient-stage {
   position: fixed;
-  inset: -4%;
+  inset: 0;
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
   transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ambient-stage-glow {
+  inset: -4%;
   will-change: opacity;
+}
+
+.ambient-silk-canvas {
+  position: absolute;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
+  display: block;
 }
 
 .ambient-blob {
@@ -236,13 +248,6 @@
   animation: drift-c 36s ease-in-out infinite alternate-reverse;
 }
 
-.ambient-vignette {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 48%, transparent 32%, rgba(0, 0, 0, 0.52) 100%);
-  transition: opacity 0.9s ease;
-}
-
 @keyframes drift-a {
   0% {
     transform: translate3d(0, 0, 0) scale(1);
@@ -277,6 +282,27 @@
   100% {
     transform: translate3d(-4vw, 12vh, 0) scale(1);
   }
+}
+
+.ambient-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(0, 0, 0, 0.14) 0%,
+    transparent 42%,
+    rgba(0, 0, 0, 0.56) 100%
+  );
+  transition: opacity 0.9s ease;
+}
+
+[data-theme='paper'] .ambient-vignette {
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(244, 241, 234, 0.24) 0%,
+    transparent 46%,
+    rgba(216, 208, 194, 0.48) 100%
+  );
 }
 
 /* 静态超细胶片颗粒纹理，彻底消除 OLED 大面积渐变色带 */
@@ -569,8 +595,8 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 
 /* 三端表盘流体尺寸 */
 .dial-fluid {
-  width: clamp(232px, min(76vw, 45dvh), 368px);
-  height: clamp(232px, min(76vw, 45dvh), 368px);
+  width: clamp(248px, min(82vw, 52dvh), 440px);
+  height: clamp(248px, min(82vw, 52dvh), 440px);
 }
 
 .dial-landscape {
@@ -618,4 +644,134 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   .start-ripple {
     animation: none;
   }
+
+  .scene-art *,
+  .focus-dock,
+  .focus-dock * {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+ * 整卡全铺 · 丝绸极光流体画布（二阶域扭曲 Canvas + 光学柔暗渐晕）
+ * ============================================================ */
+.scene-art {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout paint;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+[data-theme='paper'] .scene-art {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.scene-silk-canvas {
+  position: absolute;
+  inset: -2%;
+  width: 104%;
+  height: 104%;
+  display: block;
+  pointer-events: none;
+  filter: saturate(1.08);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+}
+
+.group:hover .scene-silk-canvas {
+  transform: scale(1.035);
+}
+
+.scene-art-active .scene-silk-canvas {
+  filter: saturate(1.16) contrast(1.04);
+}
+
+/* 顶部与底部无痕光学渐晕：既让流体色彩穿透整张卡片，又保证底部文字清晰锐利 */
+.scene-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 6, 12, 0.18) 0%,
+    rgba(4, 6, 12, 0.0) 34%,
+    rgba(4, 6, 12, 0.28) 64%,
+    rgba(4, 6, 12, 0.66) 100%
+  );
+}
+
+[data-theme='paper'] .scene-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 252, 246, 0.16) 0%,
+    rgba(255, 252, 246, 0.0) 36%,
+    rgba(244, 238, 228, 0.38) 66%,
+    rgba(238, 231, 219, 0.76) 100%
+  );
+}
+
+/* 弹窗高不透明度磨砂面（防止底层大号钟表数字透字干扰阅读） */
+.sheet-surface {
+  background-color: color-mix(in oklab, var(--surface-0) 90%, var(--surface-2));
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+}
+
+/* ============================================================
+ * 专注主界面：悬浮胶囊 Dock
+ * ============================================================ */
+.focus-dock {
+  background-color: var(--surface-bar);
+  border: 1px solid var(--hairline);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 var(--specular),
+    0 22px 44px -18px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+[data-theme='paper'] .focus-dock {
+  box-shadow:
+    inset 0 1px 0 var(--specular),
+    0 20px 40px -20px rgba(60, 48, 30, 0.35),
+    0 2px 6px rgba(60, 48, 30, 0.08);
+}
+
+.dock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+
+.dock-btn:hover {
+  color: var(--ink-1);
+  background-color: var(--surface-2);
+}
+
+.dock-btn:active {
+  transform: scale(0.92);
+}
+
+.dock-btn[data-on='true'] {
+  color: var(--accent-break);
+}
+
+.dock-btn-dot {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  border-radius: 9999px;
+  background: currentColor;
 }

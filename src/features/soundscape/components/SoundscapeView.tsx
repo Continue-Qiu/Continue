@@ -15,9 +15,10 @@ import {
 } from 'lucide-react';
 import { useRef, type CSSProperties } from 'react';
 import { SOUND_CHANNELS, SOUND_PRESETS } from '@/domain/constants/presets';
-import type { AmbientBackdropMode } from '@/domain/models/focus';
+import type { AmbientBackdropMode, AmbientStyleId } from '@/domain/models/focus';
 import type { SoundChannelId } from '@/domain/models/soundscape';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
+import { SceneArt } from '@/features/soundscape/components/SceneArt';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { Button } from '@/shared/components/Button';
@@ -44,6 +45,11 @@ const BACKDROP_OPTIONS: Array<{ id: AmbientBackdropMode; label: string }> = [
   { id: 'immersive', label: '沉浸' },
 ];
 
+const STYLE_OPTIONS: Array<{ id: AmbientStyleId; label: string }> = [
+  { id: 'silk', label: '丝绒' },
+  { id: 'glow', label: '光晕' },
+];
+
 function faderStyle(value: number, color = 'var(--accent)'): CSSProperties {
   return {
     ['--fader-pct' as string]: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`,
@@ -56,7 +62,9 @@ export function SoundscapeView() {
 
   const theme = useSettingsStore((state) => state.theme);
   const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
+  const ambientStyle = useSettingsStore((state) => state.ambientStyle);
   const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
+  const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
 
   const enabled = useSoundStore((state) => state.enabled);
   const masterVolume = useSoundStore((state) => state.masterVolume);
@@ -145,29 +153,44 @@ export function SoundscapeView() {
           </div>
         </GlassCard>
 
-        <GlassCard className="lg:col-span-5 p-4 sm:p-5 flex items-center justify-between gap-3">
+        <GlassCard className="lg:col-span-5 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-medium text-[var(--ink-1)]">模糊动态背景</div>
-            <div className="text-[11px] text-[var(--ink-3)] mt-0.5">随场景色彩呼吸</div>
+            <div className="text-xs font-medium text-[var(--ink-1)]">动态背景</div>
+            <div className="text-[11px] text-[var(--ink-3)] mt-0.5">
+              {ambientBackdrop === 'off'
+                ? '已关闭动态背景'
+                : ambientStyle === 'silk'
+                  ? '哑光丝绒 · 慢速流褶'
+                  : '经典光晕 · 柔雾漫移'}
+            </div>
           </div>
-          <SegmentedControl
-            size="sm"
-            options={BACKDROP_OPTIONS}
-            value={ambientBackdrop}
-            onChange={setAmbientBackdrop}
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            {ambientBackdrop !== 'off' && (
+              <SegmentedControl
+                size="sm"
+                options={STYLE_OPTIONS}
+                value={ambientStyle}
+                onChange={setAmbientStyle}
+              />
+            )}
+            <SegmentedControl
+              size="sm"
+              options={BACKDROP_OPTIONS}
+              value={ambientBackdrop}
+              onChange={setAmbientBackdrop}
+            />
+          </div>
         </GlassCard>
       </div>
 
-      {/* 8 套电影感场景卡片 */}
+      {/* 8 套电影感整卡全铺丝绸流体场景卡片 */}
       <section className="space-y-3">
         <div className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)] px-0.5">
           沉浸场景 · {SOUND_PRESETS.length}
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
           {SOUND_PRESETS.map((preset) => {
             const active = activePresetId === preset.id;
-            const [c1, c2, c3] = isLight ? preset.palette.light : preset.palette.dark;
             return (
               <button
                 key={preset.id}
@@ -177,64 +200,88 @@ export function SoundscapeView() {
                   void applyPreset(preset.id);
                 }}
                 className={cn(
-                  'group rounded-2xl overflow-hidden border text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5',
+                  'group relative h-[150px] sm:h-[168px] rounded-2xl overflow-hidden border text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.985]',
                   active
-                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/40 shadow-[0_12px_30px_rgba(0,0,0,0.3)]'
-                    : 'border-[var(--hairline)] hover:border-[var(--hairline-strong)]',
+                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/45 shadow-[0_16px_38px_-12px_rgba(0,0,0,0.55)]'
+                    : 'border-white/10 hover:border-white/22 shadow-[0_10px_26px_-14px_rgba(0,0,0,0.45)]',
+                  isLight && !active && 'border-black/10 hover:border-black/20',
                 )}
               >
-                <div
-                  className="h-20 relative overflow-hidden p-3 flex flex-col justify-between"
-                  style={{
-                    background: `radial-gradient(circle at 22% 24%, ${c1} 0%, transparent 72%), radial-gradient(circle at 82% 78%, ${c3} 0%, transparent 72%), ${c2}`,
-                  }}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-mono tracking-[0.14em] uppercase text-[var(--ink-1)]/65">
-                      {preset.english}
-                    </span>
-                    {preset.isSilent ? (
-                      <VolumeX className="h-3.5 w-3.5 text-[var(--ink-1)]/70" />
-                    ) : active ? (
-                      <span className="h-4 w-4 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] inline-flex items-center justify-center">
-                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                <SceneArt preset={preset} isLight={isLight} active={active} className="h-full w-full">
+                  <div className="h-full p-3.5 sm:p-4 flex flex-col justify-between">
+                    {/* 顶部英文微标与激活态徽章 */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          'text-[9.5px] font-mono tracking-[0.16em] uppercase truncate',
+                          isLight ? 'text-[#231e18]/70' : 'text-white/72',
+                        )}
+                      >
+                        {preset.english}
                       </span>
-                    ) : null}
-                  </div>
-
-                  {/* 微缩配方电平柱 */}
-                  {!preset.isSilent && (
-                    <div className="flex items-end gap-[2.5px] h-4" aria-hidden="true">
-                      {SOUND_CHANNELS.map((ch) => {
-                        const v = preset.levels[ch.id];
-                        return (
-                          <span
-                            key={ch.id}
-                            className="w-[2.5px] rounded-full"
-                            style={{
-                              height: `${Math.max(18, Math.round(v * 100))}%`,
-                              backgroundColor:
-                                v > 0.02
-                                  ? active
-                                    ? 'var(--ink-1)'
-                                    : 'rgba(255,255,255,0.65)'
-                                  : 'rgba(255,255,255,0.18)',
-                            }}
-                          />
-                        );
-                      })}
+                      {active ? (
+                        <span className="h-5 w-5 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] inline-flex items-center justify-center shadow-[0_2px_10px_rgba(0,0,0,0.35)] shrink-0">
+                          <Check className="h-3 w-3 stroke-[3]" />
+                        </span>
+                      ) : preset.isSilent ? (
+                        <VolumeX
+                          className={cn(
+                            'h-3.5 w-3.5 shrink-0',
+                            isLight ? 'text-[#231e18]/65' : 'text-white/68',
+                          )}
+                        />
+                      ) : null}
                     </div>
-                  )}
-                </div>
 
-                <div className="p-3 bg-[var(--surface-1)]">
-                  <div className="text-xs sm:text-sm font-medium text-[var(--ink-1)] truncate">
-                    {preset.name}
+                    {/* 底部悬浮文字与微缩配方柱（流体直接穿透在文字下方流动，无硬切黑底） */}
+                    <div className="space-y-1">
+                      <div className="flex items-end justify-between gap-2">
+                        <span
+                          className={cn(
+                            'text-[13.5px] sm:text-[15px] font-semibold tracking-tight truncate',
+                            isLight ? 'text-[#1c1814]' : 'text-white',
+                          )}
+                        >
+                          {preset.name}
+                        </span>
+
+                        {!preset.isSilent && (
+                          <span className="inline-flex items-end gap-[2px] h-3.5 shrink-0 pb-0.5" aria-hidden="true">
+                            {SOUND_CHANNELS.map((ch) => {
+                              const v = preset.levels[ch.id];
+                              return (
+                                <span
+                                  key={ch.id}
+                                  className="w-[2px] rounded-full"
+                                  style={{
+                                    height: `${Math.max(22, Math.round(v * 100))}%`,
+                                    backgroundColor:
+                                      v > 0.02
+                                        ? isLight
+                                          ? 'rgba(28,24,20,0.72)'
+                                          : 'rgba(255,255,255,0.86)'
+                                        : isLight
+                                          ? 'rgba(28,24,20,0.18)'
+                                          : 'rgba(255,255,255,0.22)',
+                                  }}
+                                />
+                              );
+                            })}
+                          </span>
+                        )}
+                      </div>
+
+                      <div
+                        className={cn(
+                          'text-[11px] truncate',
+                          isLight ? 'text-[#2b251e]/78' : 'text-white/74',
+                        )}
+                      >
+                        {preset.description}
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-[10px] text-[var(--ink-3)] mt-0.5 truncate">
-                    {preset.description}
-                  </div>
-                </div>
+                </SceneArt>
               </button>
             );
           })}

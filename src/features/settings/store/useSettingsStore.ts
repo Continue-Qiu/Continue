@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { CLOCK_FACES } from '@/domain/constants/presets';
 import type {
   AmbientBackdropMode,
+  AmbientStyleId,
   ClockFaceId,
   DurationConfig,
   ThemeId,
@@ -13,6 +14,7 @@ export interface SettingsState {
   theme: ThemeId;
   clockFace: ClockFaceId;
   ambientBackdrop: AmbientBackdropMode;
+  ambientStyle: AmbientStyleId;
   customDurations: DurationConfig;
   autoStartBreak: boolean;
   autoStartNextFocus: boolean;
@@ -23,6 +25,7 @@ export interface SettingsState {
   setTheme: (theme: ThemeId) => void;
   setClockFace: (clockFace: ClockFaceId) => void;
   setAmbientBackdrop: (mode: AmbientBackdropMode) => void;
+  setAmbientStyle: (style: AmbientStyleId) => void;
   cycleClockFace: () => ClockFaceId;
   updateCustomDurations: (patch: Partial<DurationConfig>) => void;
   toggleSetting: (
@@ -42,6 +45,7 @@ export interface PersistedSettings {
   theme: ThemeId;
   clockFace: ClockFaceId;
   ambientBackdrop: AmbientBackdropMode;
+  ambientStyle: AmbientStyleId;
   customDurations: DurationConfig;
   autoStartBreak: boolean;
   autoStartNextFocus: boolean;
@@ -55,6 +59,7 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   theme: 'obsidian',
   clockFace: 'chronograph',
   ambientBackdrop: 'immersive',
+  ambientStyle: 'silk',
   customDurations: {
     focusMinutes: 35,
     shortBreakMinutes: 7,
@@ -86,6 +91,7 @@ function persistSettings(state: SettingsState): void {
     theme: state.theme,
     clockFace: state.clockFace,
     ambientBackdrop: state.ambientBackdrop,
+    ambientStyle: state.ambientStyle,
     customDurations: state.customDurations,
     autoStartBreak: state.autoStartBreak,
     autoStartNextFocus: state.autoStartNextFocus,
@@ -111,6 +117,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
   setAmbientBackdrop: (ambientBackdrop) => {
     set({ ambientBackdrop });
+    persistSettings(get());
+  },
+  setAmbientStyle: (ambientStyle) => {
+    set({ ambientStyle });
     persistSettings(get());
   },
   cycleClockFace: () => {
@@ -150,6 +160,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       theme: payload.theme ?? state.theme,
       clockFace: payload.clockFace ?? state.clockFace,
       ambientBackdrop: payload.ambientBackdrop ?? state.ambientBackdrop,
+      ambientStyle:
+        payload.ambientStyle === 'silk' || payload.ambientStyle === 'glow'
+          ? payload.ambientStyle
+          : state.ambientStyle,
       customDurations: {
         ...state.customDurations,
         ...(payload.customDurations ?? {}),
