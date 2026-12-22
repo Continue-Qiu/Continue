@@ -1,0 +1,8 @@
+/* The application body and portals inherit this stack. Explicitly include tabular/meter text. */
+:root[data-ui-font] body {
+  font-family: var(--continue-ui-font);
+}
+
+:root[data-ui-font] :is(.font-sans, .font-serif, .font-mono, .kbd-cap, svg text) {
+  font-family: var(--continue-ui-font);
+}

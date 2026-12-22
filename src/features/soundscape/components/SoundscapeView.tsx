@@ -6,7 +6,6 @@ import {
   Coffee,
   Droplets,
   Flame,
-  Power,
   Radio,
   TrainFront,
   Trees,
@@ -21,7 +20,6 @@ import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { SceneArt } from '@/features/soundscape/components/SceneArt';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
-import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
 import {
   MotionIcon,
@@ -103,6 +101,7 @@ export function SoundscapeView() {
   const masterVolume = useSoundStore((state) => state.masterVolume);
   const levels = useSoundStore((state) => state.levels);
   const activePresetId = useSoundStore((state) => state.activePresetId);
+  const pendingPresetId = useSoundStore((state) => state.pendingPresetId);
   const toggleEnabled = useSoundStore((state) => state.toggleEnabled);
   const setMasterVolume = useSoundStore((state) => state.setMasterVolume);
   const setChannelLevel = useSoundStore((state) => state.setChannelLevel);
@@ -129,7 +128,7 @@ export function SoundscapeView() {
 
   return (
     <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6">
-      <div className="flex items-end justify-between gap-4">
+      <div>
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
             声景与氛围
@@ -139,25 +138,11 @@ export function SoundscapeView() {
           </p>
         </div>
 
-        <Button
-          variant={enabled ? 'primary' : 'secondary'}
-          size="sm"
-          onClick={() => {
-            setPowerBurst((n) => n + 1);
-            triggerTactile('press');
-            void toggleEnabled();
-          }}
-        >
-          <MotionIcon burstKey={powerBurst} variant="pop">
-            <Power className="h-3.5 w-3.5" />
-          </MotionIcon>
-          {enabled ? '输出开' : '开启输出'}
-        </Button>
       </div>
 
       {/* 主输出与动态背景控制栏 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        <GlassCard className="lg:col-span-7 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+      <div className="space-y-3">
+        <GlassCard className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex items-center gap-3.5 shrink-0 min-w-[136px]">
             <button
               type="button"
@@ -166,12 +151,12 @@ export function SoundscapeView() {
                 triggerTactile('toggle');
                 void toggleEnabled();
               }}
-              aria-label={enabled ? '静音主输出' : '开启主输出'}
+              aria-label={pendingPresetId ? '停止声景切换并静音' : enabled ? '静音主输出' : '开启主输出'}
               className="group h-10 w-10 rounded-2xl surface-panel flex items-end justify-center gap-[3px] pb-2.5 cursor-pointer transition-transform active:scale-90"
             >
               {[0, 1, 2, 3].map((idx) => (
                 <span
-                  key={idx}
+                  key={`${powerBurst}-${idx}`}
                   className={cn(
                     'w-[2.5px] rounded-full transition-colors',
                     enabled
@@ -185,7 +170,7 @@ export function SoundscapeView() {
             <div>
               <div className="text-xs font-medium text-[var(--ink-1)]">主空间输出</div>
               <div className="text-[11px] text-[var(--ink-3)] tabular-nums mt-0.5">
-                {enabled ? `${Math.round(masterVolume * 100)}% · 立体声混响` : '静音待机'}
+                {pendingPresetId ? '正在切换声景…' : enabled ? `${Math.round(masterVolume * 100)}% · 立体声混响` : '静音待机'}
               </div>
             </div>
           </div>
@@ -205,18 +190,19 @@ export function SoundscapeView() {
           </div>
         </GlassCard>
 
-        <GlassCard className="lg:col-span-5 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-[var(--ink-1)]">动态背景</div>
-            <div className="text-[11px] text-[var(--ink-3)] mt-0.5">
+        <details className="surface-card rounded-2xl p-4">
+          <summary className="cursor-pointer text-xs font-medium text-[var(--ink-1)]">
+            动态背景设置
+            <span className="ml-2 text-[11px] text-[var(--ink-3)]">
               {ambientBackdrop === 'off'
                 ? '已关闭动态背景'
                 : ambientStyle === 'silk'
                   ? '哑光丝绒 · 慢速流褶'
                   : '经典光晕 · 柔雾漫移'}
-            </div>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
+            </span>
+          </summary>
+          <p className="mt-3 text-xs text-[var(--ink-2)]">背景会随沉浸场景改变颜色和节奏；关闭后仍可切换音效。</p>
+          <div className="mt-3 flex items-center gap-2 flex-wrap">
             {ambientBackdrop !== 'off' && (
               <SegmentedControl
                 size="sm"
@@ -232,7 +218,7 @@ export function SoundscapeView() {
               onChange={setAmbientBackdrop}
             />
           </div>
-        </GlassCard>
+        </details>
       </div>
 
       {/* 8 套电影感整卡全铺丝绸流体场景卡片 */}
@@ -247,6 +233,7 @@ export function SoundscapeView() {
               <button
                 key={preset.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   triggerTactile('press');
                   void applyPreset(preset.id);
@@ -342,11 +329,11 @@ export function SoundscapeView() {
       </section>
 
       {/* 10 轨立体声通道混音（带动态呼吸图标与弹簧按压回弹） */}
-      <section className="space-y-3">
-        <div className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)] px-0.5">
+      <details className="surface-card rounded-2xl p-4">
+        <summary className="cursor-pointer text-xs font-medium tracking-wider text-[var(--ink-1)]">
           空间轨道混音 · {SOUND_CHANNELS.length} 轨
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        </summary>
+        <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
           {SOUND_CHANNELS.map((channel) => {
             const Icon = CHANNEL_ICON[channel.id];
             const level = levels[channel.id];
@@ -428,7 +415,7 @@ export function SoundscapeView() {
             );
           })}
         </div>
-      </section>
+      </details>
     </div>
   );
 }

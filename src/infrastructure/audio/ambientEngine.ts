@@ -102,6 +102,8 @@ function createSpatialReverbImpulse(ctx: AudioContext, durationSec = 2.2, decay 
 export class AmbientAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private sceneGain: GainNode | null = null;
+  private sceneFade = 1;
   private whiteBuf: AudioBuffer | null = null;
   private channelGains: Partial<Record<SoundChannelId, GainNode>> = {};
   private oceanSwellGain: GainNode | null = null;
@@ -151,7 +153,10 @@ export class AmbientAudioEngine {
     masterGain.connect(warmthShelf);
     warmthShelf.connect(airCut);
     airCut.connect(compressor);
-    compressor.connect(ctx.destination);
+    const sceneGain = ctx.createGain();
+    sceneGain.gain.value = this.sceneFade;
+    compressor.connect(sceneGain);
+    sceneGain.connect(ctx.destination);
 
     // 立体声空间卷积混响发送总线
     const reverbBus = ctx.createGain();
@@ -166,6 +171,7 @@ export class AmbientAudioEngine {
 
     this.ctx = ctx;
     this.masterGain = masterGain;
+    this.sceneGain = sceneGain;
 
     const whiteBuf = createNoiseBuffer(ctx, 'white', 4);
     const pinkBufA = createNoiseBuffer(ctx, 'pink', 6.5);
@@ -752,7 +758,7 @@ export class AmbientAudioEngine {
           // 忽略自动播放限制
         }
       }
-      this.startSchedulers();
+      if (this.enabled) this.startSchedulers();
     } else {
       this.clearSchedulers();
     }
@@ -762,6 +768,22 @@ export class AmbientAudioEngine {
   public setMasterVolume(volume: number): void {
     this.masterVolume = Math.max(0, Math.min(1, volume));
     if (this.initialized) this.applyGains();
+  }
+
+  public setSceneFade(volume: number, durationMs = 0): void {
+    this.sceneFade = Math.max(0, Math.min(1, volume));
+    if (!this.ctx || !this.sceneGain) return;
+    const now = this.ctx.currentTime;
+    const gain = this.sceneGain.gain;
+    if (typeof gain.cancelAndHoldAtTime === 'function') {
+      gain.cancelAndHoldAtTime(now);
+    } else {
+      const current = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(current, now);
+    }
+    if (durationMs > 0) gain.linearRampToValueAtTime(this.sceneFade, now + durationMs / 1000);
+    else gain.setValueAtTime(this.sceneFade, now);
   }
 
   public setChannelLevel(channelId: SoundChannelId, volume: number): void {

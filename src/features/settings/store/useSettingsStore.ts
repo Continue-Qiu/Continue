@@ -17,11 +17,25 @@ import type {
   SoundProfileId,
   ThemeId,
 } from '@/domain/models/focus';
+import { sanitizeFontFamily, type ExperiencePresetId, type FontFamilyId } from '@/features/settings/preferences';
 import { readStorage, writeStorage } from '@/infrastructure/storage/localRepository';
 import { STORAGE_KEYS } from '@/infrastructure/storage/storageKeys';
 
 export type AccentChoice = 'theme' | AccentPresetId;
 export type GlassMaterialPreset = 'crystal' | 'balanced' | 'frosted';
+
+interface ExperienceLayout {
+  navPosition: NavPosition;
+  focusStageLayout: FocusStageLayout;
+  clockScale: number;
+  showStatusLine: boolean;
+  showQuickAdjust: boolean;
+  showFocusDock: boolean;
+  dockItems: DockItemId[];
+  glassOpacity: number;
+  glassBlur: number;
+  accentPreset: AccentChoice;
+}
 
 const VALID_DOCK_IDS = new Set<DockItemId>(DOCK_ITEM_CATALOG.map((item) => item.id));
 const VALID_ACCENT_CHOICES = new Set<string>(['theme', ...ACCENT_PRESETS.map((item) => item.id)]);
@@ -47,22 +61,15 @@ function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
-export interface PersistedSettings {
+export interface PersistedSettings extends ExperienceLayout {
   theme: ThemeId;
   clockFace: ClockFaceId;
   ambientBackdrop: AmbientBackdropMode;
   ambientStyle: AmbientStyleId;
   soundProfile: SoundProfileId;
-  navPosition: NavPosition;
-  focusStageLayout: FocusStageLayout;
-  clockScale: number;
-  showStatusLine: boolean;
-  showQuickAdjust: boolean;
-  showFocusDock: boolean;
-  dockItems: DockItemId[];
-  glassOpacity: number;
-  glassBlur: number;
-  accentPreset: AccentChoice;
+  fontFamily: FontFamilyId;
+  experiencePreset: ExperiencePresetId;
+  customExperienceLayout: ExperienceLayout | null;
   customDurations: DurationConfig;
   autoStartBreak: boolean;
   autoStartNextFocus: boolean;
@@ -74,6 +81,8 @@ export interface PersistedSettings {
 
 export interface SettingsState extends PersistedSettings {
   setTheme: (theme: ThemeId) => void;
+  setFontFamily: (font: FontFamilyId) => void;
+  applyExperiencePreset: (preset: ExperiencePresetId) => void;
   setClockFace: (clockFace: ClockFaceId) => void;
   setAmbientBackdrop: (mode: AmbientBackdropMode) => void;
   setAmbientStyle: (style: AmbientStyleId) => void;
@@ -104,18 +113,72 @@ export interface SettingsState extends PersistedSettings {
   resetDefaults: () => void;
 }
 
-export const DEFAULT_LAYOUT_SETTINGS = {
-  navPosition: 'auto' as NavPosition,
-  focusStageLayout: 'minimal' as FocusStageLayout,
+export const DEFAULT_LAYOUT_SETTINGS: ExperienceLayout = {
+  navPosition: 'auto',
+  focusStageLayout: 'minimal',
   clockScale: 1,
   showStatusLine: true,
   showQuickAdjust: true,
   showFocusDock: true,
-  dockItems: [...DEFAULT_DOCK_ITEMS] as DockItemId[],
+  dockItems: [...DEFAULT_DOCK_ITEMS],
   glassOpacity: 0.44,
   glassBlur: 32,
-  accentPreset: 'theme' as AccentChoice,
+  accentPreset: 'theme',
 };
+
+const MINIMAL_LAYOUT_SETTINGS: ExperienceLayout = {
+  ...DEFAULT_LAYOUT_SETTINGS,
+  showStatusLine: false,
+  showQuickAdjust: false,
+  showFocusDock: false,
+};
+
+function sanitizeLayout(input: Partial<ExperienceLayout>, fallback: ExperienceLayout): ExperienceLayout {
+  const validNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+  return {
+    navPosition: input.navPosition === 'auto' || input.navPosition === 'bottom' ||
+      input.navPosition === 'left' || input.navPosition === 'top' ? input.navPosition : fallback.navPosition,
+    focusStageLayout: input.focusStageLayout === 'minimal' || input.focusStageLayout === 'split'
+      ? input.focusStageLayout : fallback.focusStageLayout,
+    clockScale: validNumber(input.clockScale) ? clamp(input.clockScale, 0.75, 1.25) : fallback.clockScale,
+    showStatusLine: typeof input.showStatusLine === 'boolean' ? input.showStatusLine : fallback.showStatusLine,
+    showQuickAdjust: typeof input.showQuickAdjust === 'boolean' ? input.showQuickAdjust : fallback.showQuickAdjust,
+    showFocusDock: typeof input.showFocusDock === 'boolean' ? input.showFocusDock : fallback.showFocusDock,
+    dockItems: Array.isArray(input.dockItems) ? sanitizeDockItems(input.dockItems) : [...fallback.dockItems],
+    glassOpacity: validNumber(input.glassOpacity) ? clamp(input.glassOpacity, 0.2, 0.82) : fallback.glassOpacity,
+    glassBlur: validNumber(input.glassBlur) ? Math.round(clamp(input.glassBlur, 12, 48)) : fallback.glassBlur,
+    accentPreset: sanitizeAccentChoice(input.accentPreset, fallback.accentPreset),
+  };
+}
+
+function layoutMatches(layout: ExperienceLayout, preset: ExperienceLayout): boolean {
+  return (Object.keys(DEFAULT_LAYOUT_SETTINGS) as (keyof ExperienceLayout)[]).every((key) =>
+    key === 'dockItems'
+      ? layout.dockItems.length === preset.dockItems.length &&
+        layout.dockItems.every((id, index) => id === preset.dockItems[index])
+      : layout[key] === preset[key],
+  );
+}
+
+function readExperience(input: Partial<PersistedSettings>, fallback: PersistedSettings) {
+  const layout = sanitizeLayout(input, fallback);
+  const explicitPreset = input.experiencePreset === 'custom' || input.experiencePreset === 'minimal' ||
+    input.experiencePreset === 'default' ? input.experiencePreset : undefined;
+  const keepCustom = explicitPreset === 'custom' ||
+    (!explicitPreset && fallback.experiencePreset === 'custom' && layoutMatches(layout, fallback));
+  const experiencePreset: ExperiencePresetId = keepCustom
+    ? 'custom'
+    : layoutMatches(layout, DEFAULT_LAYOUT_SETTINGS) ? 'default'
+      : layoutMatches(layout, MINIMAL_LAYOUT_SETTINGS) ? 'minimal' : 'custom';
+  const saved = input.customExperienceLayout === undefined ? fallback.customExperienceLayout : input.customExperienceLayout;
+  return {
+    ...layout,
+    experiencePreset,
+    customExperienceLayout: experiencePreset === 'custom' ? layout
+      : saved && typeof saved === 'object' && !Array.isArray(saved)
+        ? sanitizeLayout(saved, DEFAULT_LAYOUT_SETTINGS) : null,
+  };
+}
 
 export const DEFAULT_SETTINGS: PersistedSettings = {
   theme: 'obsidian',
@@ -123,6 +186,9 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   ambientBackdrop: 'immersive',
   ambientStyle: 'silk',
   soundProfile: 'crystal',
+  fontFamily: 'default',
+  experiencePreset: 'default',
+  customExperienceLayout: null,
   ...DEFAULT_LAYOUT_SETTINGS,
   customDurations: {
     focusMinutes: 35,
@@ -139,20 +205,12 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
 };
 
 function loadInitialSettings(): PersistedSettings {
-  const stored = readStorage<Partial<PersistedSettings>>(STORAGE_KEYS.settings, {});
+  const stored = readStorage<Partial<PersistedSettings> | null>(STORAGE_KEYS.settings, {}) ?? {};
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
-    clockScale:
-      typeof stored.clockScale === 'number' ? clamp(stored.clockScale, 0.75, 1.25) : DEFAULT_SETTINGS.clockScale,
-    glassOpacity:
-      typeof stored.glassOpacity === 'number'
-        ? clamp(stored.glassOpacity, 0.2, 0.82)
-        : DEFAULT_SETTINGS.glassOpacity,
-    glassBlur:
-      typeof stored.glassBlur === 'number' ? clamp(stored.glassBlur, 12, 48) : DEFAULT_SETTINGS.glassBlur,
-    dockItems: stored.dockItems ? sanitizeDockItems(stored.dockItems) : [...DEFAULT_DOCK_ITEMS],
-    accentPreset: sanitizeAccentChoice(stored.accentPreset, DEFAULT_SETTINGS.accentPreset),
+    ...readExperience(stored, DEFAULT_SETTINGS),
+    fontFamily: sanitizeFontFamily(stored.fontFamily, DEFAULT_SETTINGS.fontFamily),
     customDurations: {
       ...DEFAULT_SETTINGS.customDurations,
       ...(stored.customDurations ?? {}),
@@ -167,6 +225,9 @@ export function extractPersistedSettings(state: PersistedSettings): PersistedSet
     ambientBackdrop: state.ambientBackdrop,
     ambientStyle: state.ambientStyle,
     soundProfile: state.soundProfile,
+    fontFamily: state.fontFamily,
+    experiencePreset: state.experiencePreset,
+    customExperienceLayout: state.customExperienceLayout,
     navPosition: state.navPosition,
     focusStageLayout: state.focusStageLayout,
     clockScale: state.clockScale,
@@ -193,10 +254,35 @@ function persistSettings(state: SettingsState): void {
 
 const initial = loadInitialSettings();
 
+function customizeLayout(state: SettingsState, patch: Partial<ExperienceLayout>) {
+  const layout = sanitizeLayout(patch, state);
+  if (layoutMatches(layout, state)) return {};
+  return { ...layout, experiencePreset: 'custom' as const, customExperienceLayout: layout };
+}
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   ...initial,
   setTheme: (theme) => {
     set({ theme });
+    persistSettings(get());
+  },
+  setFontFamily: (fontFamily) => {
+    set({ fontFamily: sanitizeFontFamily(fontFamily, get().fontFamily) });
+    persistSettings(get());
+  },
+  applyExperiencePreset: (experiencePreset) => {
+    set((state) => {
+      if (state.experiencePreset === experiencePreset) return {};
+      const layout = experiencePreset === 'default' ? DEFAULT_LAYOUT_SETTINGS
+        : experiencePreset === 'minimal' ? MINIMAL_LAYOUT_SETTINGS
+          : state.customExperienceLayout ?? state;
+      const copy = sanitizeLayout(layout, DEFAULT_LAYOUT_SETTINGS);
+      return {
+        ...copy,
+        experiencePreset,
+        customExperienceLayout: experiencePreset === 'custom' ? copy : state.customExperienceLayout,
+      };
+    });
     persistSettings(get());
   },
   setClockFace: (clockFace) => {
@@ -216,41 +302,38 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persistSettings(get());
   },
   setNavPosition: (navPosition) => {
-    set({ navPosition });
+    set((state) => customizeLayout(state, { navPosition }));
     persistSettings(get());
   },
   setFocusStageLayout: (focusStageLayout) => {
-    set({ focusStageLayout });
+    set((state) => customizeLayout(state, { focusStageLayout }));
     persistSettings(get());
   },
   setClockScale: (scale) => {
-    set({ clockScale: Number(clamp(scale, 0.75, 1.25).toFixed(2)) });
+    set((state) => customizeLayout(state, { clockScale: Number(clamp(scale, 0.75, 1.25).toFixed(2)) }));
     persistSettings(get());
   },
   setGlassOpacity: (opacity) => {
-    set({ glassOpacity: Number(clamp(opacity, 0.2, 0.82).toFixed(2)) });
+    set((state) => customizeLayout(state, { glassOpacity: Number(clamp(opacity, 0.2, 0.82).toFixed(2)) }));
     persistSettings(get());
   },
   setGlassBlur: (blur) => {
-    set({ glassBlur: Math.round(clamp(blur, 12, 48)) });
+    set((state) => customizeLayout(state, { glassBlur: blur }));
     persistSettings(get());
   },
   applyGlassPreset: (preset) => {
-    if (preset === 'crystal') {
-      set({ glassOpacity: 0.28, glassBlur: 26 });
-    } else if (preset === 'balanced') {
-      set({ glassOpacity: 0.44, glassBlur: 32 });
-    } else {
-      set({ glassOpacity: 0.66, glassBlur: 40 });
-    }
+    const layout = preset === 'crystal' ? { glassOpacity: 0.28, glassBlur: 26 }
+      : preset === 'balanced' ? { glassOpacity: 0.44, glassBlur: 32 }
+        : { glassOpacity: 0.66, glassBlur: 40 };
+    set((state) => customizeLayout(state, layout));
     persistSettings(get());
   },
   setAccentPreset: (accentPreset) => {
-    set({ accentPreset });
+    set((state) => customizeLayout(state, { accentPreset }));
     persistSettings(get());
   },
   toggleLayoutFlag: (key) => {
-    set((state) => ({ [key]: !state[key] } as Pick<SettingsState, typeof key>));
+    set((state) => customizeLayout(state, { [key]: !state[key] }));
     persistSettings(get());
   },
   toggleDockItem: (id) => {
@@ -259,7 +342,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const next = exists
         ? state.dockItems.filter((item) => item !== id)
         : [...state.dockItems, id];
-      return { dockItems: next };
+      return customizeLayout(state, { dockItems: next });
     });
     persistSettings(get());
   },
@@ -272,12 +355,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const next = [...state.dockItems];
       const [moved] = next.splice(idx, 1);
       next.splice(targetIdx, 0, moved);
-      return { dockItems: next };
+      return customizeLayout(state, { dockItems: next });
     });
     persistSettings(get());
   },
   resetLayoutDefaults: () => {
-    set({ ...DEFAULT_LAYOUT_SETTINGS });
+    set({ ...DEFAULT_LAYOUT_SETTINGS, dockItems: [...DEFAULT_DOCK_ITEMS], experiencePreset: 'default' });
     persistSettings(get());
   },
   cycleClockFace: () => {
@@ -330,39 +413,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         payload.soundProfile === 'zen'
           ? payload.soundProfile
           : state.soundProfile,
-      navPosition:
-        payload.navPosition === 'auto' ||
-        payload.navPosition === 'bottom' ||
-        payload.navPosition === 'left' ||
-        payload.navPosition === 'top'
-          ? payload.navPosition
-          : state.navPosition,
-      focusStageLayout:
-        payload.focusStageLayout === 'minimal' || payload.focusStageLayout === 'split'
-          ? payload.focusStageLayout
-          : state.focusStageLayout,
-      clockScale:
-        typeof payload.clockScale === 'number'
-          ? clamp(payload.clockScale, 0.75, 1.25)
-          : state.clockScale,
-      showStatusLine:
-        typeof payload.showStatusLine === 'boolean' ? payload.showStatusLine : state.showStatusLine,
-      showQuickAdjust:
-        typeof payload.showQuickAdjust === 'boolean'
-          ? payload.showQuickAdjust
-          : state.showQuickAdjust,
-      showFocusDock:
-        typeof payload.showFocusDock === 'boolean' ? payload.showFocusDock : state.showFocusDock,
-      dockItems: payload.dockItems ? sanitizeDockItems(payload.dockItems) : state.dockItems,
-      glassOpacity:
-        typeof payload.glassOpacity === 'number'
-          ? clamp(payload.glassOpacity, 0.2, 0.82)
-          : state.glassOpacity,
-      glassBlur:
-        typeof payload.glassBlur === 'number'
-          ? Math.round(clamp(payload.glassBlur, 12, 48))
-          : state.glassBlur,
-      accentPreset: sanitizeAccentChoice(payload.accentPreset, state.accentPreset),
+      ...readExperience(payload, state),
+      fontFamily: sanitizeFontFamily(payload.fontFamily, state.fontFamily),
       customDurations: {
         ...state.customDurations,
         ...(payload.customDurations ?? {}),

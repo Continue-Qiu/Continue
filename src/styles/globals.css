@@ -184,6 +184,30 @@
 }
 
 /* 全屏动态氛围舞台（同时支持「哑光丝绒流体」与「经典柔雾光晕」两套引擎） */
+.scene-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 1;
+  filter: blur(0);
+  transition: filter 620ms ease-out, opacity 620ms ease-out;
+}
+
+.scene-backdrop[data-transition='blur-out'] {
+  opacity: 0.12;
+  filter: blur(24px);
+  transition-duration: 270ms;
+  transition-timing-function: ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-backdrop, .scene-backdrop[data-transition='blur-out'] {
+    filter: none;
+    opacity: 1;
+    transition: none;
+  }
+}
+
 .ambient-stage {
   position: fixed;
   inset: 0;

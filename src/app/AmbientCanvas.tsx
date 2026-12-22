@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { SOUND_PRESETS } from '@/domain/constants/presets';
 import type { AmbientBackdropMode, ThemeId, TimerPhase } from '@/domain/models/focus';
 import type { SoundTempo } from '@/domain/models/soundscape';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
@@ -403,8 +402,8 @@ export function AmbientCanvas() {
   const mode = useSettingsStore((state) => state.ambientBackdrop);
   const style = useSettingsStore((state) => state.ambientStyle);
   const theme = useSettingsStore((state) => state.theme);
-  const activePresetId =
-    useSoundStore((state) => state.activePresetId) ?? SOUND_PRESETS[0].id;
+  const activePresetId = useSoundStore((state) => state.backdropPresetId);
+  const sceneTransition = useSoundStore((state) => state.sceneTransition);
   const timerRunning = useFocusStore((state) => state.snapshot.status === 'running');
   const phase = useFocusStore((state) => state.snapshot.phase);
 
@@ -412,25 +411,17 @@ export function AmbientCanvas() {
     return null;
   }
 
-  if (style === 'glow') {
-    return (
-      <GlowBackdrop
+  const Backdrop = style === 'glow' ? GlowBackdrop : SilkBackdrop;
+  return (
+    <div className="scene-backdrop" data-transition={sceneTransition} data-scene={activePresetId} aria-hidden="true">
+      <Backdrop
+        key={activePresetId}
         mode={mode}
         theme={theme}
         activePresetId={activePresetId}
         timerRunning={timerRunning}
         phase={phase}
       />
-    );
-  }
-
-  return (
-    <SilkBackdrop
-      mode={mode}
-      theme={theme}
-      activePresetId={activePresetId}
-      timerRunning={timerRunning}
-      phase={phase}
-    />
+    </div>
   );
 }

@@ -1,5 +1,6 @@
 import {
   Check,
+  ChevronDown,
   Download,
   LayoutGrid,
   Minus,
@@ -8,12 +9,14 @@ import {
   Upload,
   Volume2,
 } from 'lucide-react';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { version } from '../../../../package.json';
 import { CLOCK_FACES, SOUND_PROFILES, THEMES } from '@/domain/constants/presets';
-import type { AmbientBackdropMode, AmbientStyleId, SoundProfileId } from '@/domain/models/focus';
+import type { SoundProfileId } from '@/domain/models/focus';
 import { ClockFacePreview } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { LayoutStudioSheet } from '@/features/focus/components/LayoutStudioSheet';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
+import { EXPERIENCE_PRESETS, UI_FONTS, type FontFamilyId } from '@/features/settings/preferences';
 import {
   extractPersistedSettings,
   useSettingsStore,
@@ -32,10 +35,28 @@ import { platform } from '@/platform';
 import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
 import { MotionIcon } from '@/shared/components/MotionIcon';
-import { SegmentedControl } from '@/shared/components/SegmentedControl';
 import { Sheet } from '@/shared/components/Sheet';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { cn } from '@/shared/utils/cn';
+
+function SettingsDisclosure({ title, description, children }: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group surface-card rounded-[22px]">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] p-4 focus-visible:outline-2 focus-visible:outline-[var(--accent)] [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-[var(--ink-1)]">{title}</span>
+          <span className="mt-0.5 block text-xs text-[var(--ink-3)]">{description}</span>
+        </span>
+        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ink-3)] transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-4 border-t border-[var(--hairline)] p-4">{children}</div>
+    </details>
+  );
+}
 
 function ToggleRow({
   title,
@@ -57,6 +78,7 @@ function ToggleRow({
       <button
         type="button"
         role="switch"
+        aria-label={title}
         aria-checked={checked}
         onClick={() => {
           triggerTactile('toggle');
@@ -144,13 +166,13 @@ export function SettingsView() {
   const [previewBursts, setPreviewBursts] = useState<Partial<Record<SoundProfileId, number>>>({});
 
   const theme = useSettingsStore((state) => state.theme);
+  const experiencePreset = useSettingsStore((state) => state.experiencePreset);
+  const applyExperiencePreset = useSettingsStore((state) => state.applyExperiencePreset);
+  const fontFamily = useSettingsStore((state) => state.fontFamily);
+  const setFontFamily = useSettingsStore((state) => state.setFontFamily);
   const clockFace = useSettingsStore((state) => state.clockFace);
-  const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
-  const ambientStyle = useSettingsStore((state) => state.ambientStyle);
   const soundProfile = useSettingsStore((state) => state.soundProfile);
   const setClockFace = useSettingsStore((state) => state.setClockFace);
-  const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
-  const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
   const setSoundProfile = useSettingsStore((state) => state.setSoundProfile);
   const customDurations = useSettingsStore((state) => state.customDurations);
   const autoStartBreak = useSettingsStore((state) => state.autoStartBreak);
@@ -194,6 +216,7 @@ export function SettingsView() {
         masterVolume: soundState.masterVolume,
         levels: soundState.levels,
         activePresetId: soundState.activePresetId,
+        backdropPresetId: soundState.backdropPresetId,
       },
     });
     downloadBackupFile(payload);
@@ -287,29 +310,53 @@ export function SettingsView() {
         </Button>
       </div>
 
-      {/* 高自由度布局与液态玻璃定制入口卡 */}
-      <GlassCard
-        interactive
-        onClick={() => {
-          triggerTactile('toggle');
-          setLayoutStudioOpen(true);
-        }}
-        className="flex items-center justify-between gap-4"
-      >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <span className="h-11 w-11 rounded-2xl surface-panel inline-flex items-center justify-center text-[var(--accent)] shrink-0">
-            <LayoutGrid className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-[var(--ink-1)]">
-              界面与液态玻璃布局工坊
-            </div>
-            <div className="text-xs text-[var(--ink-2)] mt-0.5 truncate">
-              自定义导航位置、分栏/极简舞台、表盘缩放、Dock 按钮排序、玻璃通透度与宝石强调色
-            </div>
-          </div>
+      <GlassCard className="space-y-3">
+        <h2 id="experience-heading" className="text-sm font-semibold text-[var(--ink-1)]">体验预设</h2>
+        <div role="group" aria-labelledby="experience-heading" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {EXPERIENCE_PRESETS.map(({ id, label, description }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={experiencePreset === id}
+              onClick={() => {
+                triggerTactile('press');
+                applyExperiencePreset(id);
+              }}
+              className={cn(
+                'surface-well cursor-pointer rounded-2xl px-3 py-2.5 text-left',
+                experiencePreset === id && 'ring-1 ring-[var(--accent)]',
+              )}
+            >
+              <span className="flex items-center justify-between gap-2 text-sm font-medium text-[var(--ink-1)]">
+                {label}
+                {experiencePreset === id && <Check aria-hidden="true" className="h-4 w-4 text-[var(--accent)]" />}
+              </span>
+              <span className="mt-0.5 block text-[11px] text-[var(--ink-3)]">{description}</span>
+            </button>
+          ))}
         </div>
-        <span className="text-xs font-medium text-[var(--accent)] shrink-0">定制 →</span>
+      </GlassCard>
+
+      <GlassCard className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <label htmlFor="ui-font" className="text-sm font-semibold text-[var(--ink-1)]">全局字体</label>
+          <p id="ui-font-hint" className="mt-0.5 text-xs text-[var(--ink-3)]">使用设备本地字体，无需联网；未安装时自动回退。</p>
+        </div>
+        <select
+          id="ui-font"
+          aria-describedby="ui-font-hint"
+          className="surface-well cursor-pointer rounded-xl px-3 py-2 text-sm text-[var(--ink-1)]"
+          style={{ colorScheme: theme === 'paper' ? 'light' : 'dark' }}
+          value={fontFamily}
+          onChange={(event) => {
+            triggerTactile('detent');
+            setFontFamily(event.currentTarget.value as FontFamilyId);
+          }}
+        >
+          {Object.entries(UI_FONTS).map(([id, { label }]) => (
+            <option key={id} value={id}>{label}</option>
+          ))}
+        </select>
       </GlassCard>
 
       {/* 材质主题 */}
@@ -381,14 +428,7 @@ export function SettingsView() {
         </div>
       </section>
 
-      {/* 声学反馈主题（三套精调微声学与提示音 + 即时试听） */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
-            交互与钟磬声学主题（点击即刻试听）
-          </span>
-          <span className="text-[11px] text-[var(--ink-3)]">纯 Web Audio 物理合成</span>
-        </div>
+      <SettingsDisclosure title="交互与钟磬声学主题" description="切换三套声学反馈主题，点击即可试听">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {SOUND_PROFILES.map((item) => {
             const active = soundProfile === item.id;
@@ -431,57 +471,10 @@ export function SettingsView() {
             );
           })}
         </div>
-      </section>
-
-      {/* 动态背景风格与浓度控制 */}
-      <GlassCard className="p-0 overflow-hidden divide-y divide-[var(--hairline)]">
-        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="text-sm font-medium text-[var(--ink-1)]">动态背景风格</div>
-            <div className="text-xs text-[var(--ink-3)] mt-0.5">
-              保留「哑光丝绒流体」与经典「柔雾漫移光晕」两套渲染效果，随时自由切换。
-            </div>
-          </div>
-          <SegmentedControl<AmbientStyleId>
-            size="sm"
-            disabled={ambientBackdrop === 'off'}
-            options={[
-              { id: 'silk', label: '哑光丝绒' },
-              { id: 'glow', label: '柔雾光晕' },
-            ]}
-            value={ambientStyle}
-            onChange={setAmbientStyle}
-          />
-        </div>
-
-        <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="text-sm font-medium text-[var(--ink-1)]">动态背景浓度</div>
-            <div className="text-xs text-[var(--ink-3)] mt-0.5">
-              色彩温度与流动节奏实时联动当前声景场景。
-            </div>
-          </div>
-          <SegmentedControl<AmbientBackdropMode>
-            size="sm"
-            options={[
-              { id: 'off', label: '关闭' },
-              { id: 'subtle', label: '柔和' },
-              { id: 'immersive', label: '沉浸' },
-            ]}
-            value={ambientBackdrop}
-            onChange={setAmbientBackdrop}
-          />
-        </div>
-      </GlassCard>
+      </SettingsDisclosure>
 
       {/* 钟表样式 */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
-            钟表样式
-          </span>
-          <span className="text-[11px] text-[var(--ink-3)]">快捷键 C 快速轮换</span>
-        </div>
+      <SettingsDisclosure title="钟表样式" description="预览和切换表盘，也可按快捷键 C 快速轮换">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {CLOCK_FACES.map((face) => {
             const active = clockFace === face.id;
@@ -512,11 +505,10 @@ export function SettingsView() {
             );
           })}
         </div>
-      </section>
+      </SettingsDisclosure>
 
       {/* 自定义节奏步进器 */}
-      <GlassCard>
-        <h2 className="text-sm font-medium text-[var(--ink-1)] mb-4">自定义模式时长</h2>
+      <SettingsDisclosure title="自定义模式时长" description="调整专注、短休、长休与长休间隔">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
           <StepperField
             label="专注"
@@ -563,10 +555,11 @@ export function SettingsView() {
             }}
           />
         </div>
-      </GlassCard>
+      </SettingsDisclosure>
 
       {/* 交互与行为 */}
-      <GlassCard className="p-0 overflow-hidden divide-y divide-[var(--hairline)]">
+      <SettingsDisclosure title="计时与提醒" description="音效、屏幕常亮、系统通知与自动计时">
+      <div className="surface-well overflow-hidden rounded-2xl divide-y divide-[var(--hairline)]">
         <ToggleRow
           title="交互微音效"
           description="拨动表盘、切换分段与点击图标时的声学回响"
@@ -603,11 +596,11 @@ export function SettingsView() {
           checked={autoStartNextFocus}
           onToggle={() => toggleSetting('autoStartNextFocus')}
         />
-      </GlassCard>
+      </div>
+      </SettingsDisclosure>
 
       {/* 数据管理 */}
-      <GlassCard className="space-y-3.5">
-        <h2 className="text-sm font-medium text-[var(--ink-1)]">数据与备份</h2>
+      <SettingsDisclosure title="数据与备份" description="导入、导出或清理本地专注数据">
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={handleExportBackup}>
             <Download className="h-3.5 w-3.5" />
@@ -647,15 +640,11 @@ export function SettingsView() {
           className="hidden"
           onChange={(event) => void handleImportChange(event)}
         />
-      </GlassCard>
+      </SettingsDisclosure>
 
       {/* 环境与封装诊断 */}
-      <GlassCard className="p-0 overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[var(--hairline)] flex items-center justify-between">
-          <h2 className="text-sm font-medium text-[var(--ink-1)]">运行环境</h2>
-          <span className="text-[11px] font-mono text-[var(--ink-3)]">com.continuefocus.app</span>
-        </div>
-        <div className="divide-y divide-[var(--hairline)]">
+      <SettingsDisclosure title="运行环境" description="查看设备、权限与平台能力">
+        <div className="surface-well overflow-hidden rounded-2xl divide-y divide-[var(--hairline)]">
           {envItems.map((item) => (
             <div
               key={item.label}
@@ -673,7 +662,19 @@ export function SettingsView() {
             </div>
           ))}
         </div>
-      </GlassCard>
+      </SettingsDisclosure>
+
+      <footer className="border-t border-[var(--hairline)] px-0.5 pt-4 text-xs text-[var(--ink-3)]" aria-labelledby="about-heading">
+        <h2 id="about-heading" className="text-sm font-semibold text-[var(--ink-1)]">关于</h2>
+        <p className="mt-1">Continue（专注） · v{version}</p>
+         <p className="mt-1">本地优先的专注计时与声景工作台。</p>
+         <p className="mt-1">无需账号。记录与偏好保存在此设备，可在「数据与备份」中导出。</p>
+         <div className="mt-3 flex flex-wrap gap-4">
+           <a className="underline" href="https://github.com/Continue-Qiu/Continue" target="_blank" rel="noreferrer">项目主页</a>
+           <a className="underline" href="https://github.com/Continue-Qiu/Continue/releases/latest" target="_blank" rel="noreferrer">查看更新</a>
+           <a className="underline" href="https://github.com/Continue-Qiu/Continue/issues" target="_blank" rel="noreferrer">反馈问题</a>
+         </div>
+      </footer>
 
       <Sheet
         open={confirmResetOpen}

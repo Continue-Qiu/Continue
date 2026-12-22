@@ -1,9 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
 import { ACCENT_PRESETS, THEMES } from '@/domain/constants/presets';
 import { ErrorBoundary } from '@/app/ErrorBoundary';
+import { UI_FONTS } from '@/features/settings/preferences';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { platform } from '@/platform';
 import { ToastHost } from '@/shared/components/ToastHost';
+import '@/features/settings/settingsTypography.css';
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
@@ -17,10 +19,17 @@ function hexToRgba(hex: string, alpha: number): string {
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const theme = useSettingsStore((state) => state.theme);
+  const fontFamily = useSettingsStore((state) => state.fontFamily);
   const glassOpacity = useSettingsStore((state) => state.glassOpacity);
   const glassBlur = useSettingsStore((state) => state.glassBlur);
   const accentPreset = useSettingsStore((state) => state.accentPreset);
   const clockScale = useSettingsStore((state) => state.clockScale);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.toggleAttribute('data-ui-font', fontFamily !== 'default');
+    root.style.setProperty('--continue-ui-font', UI_FONTS[fontFamily].stack);
+  }, [fontFamily]);
 
   useEffect(() => {
     const root = document.documentElement;

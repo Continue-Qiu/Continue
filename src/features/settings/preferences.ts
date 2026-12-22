@@ -1,0 +1,38 @@
+export const UI_FONTS = {
+  default: {
+    label: '应用默认',
+    stack: 'Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+  },
+  sans: {
+    label: '现代黑体',
+    stack: '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", system-ui, sans-serif',
+  },
+  serif: {
+    label: '雅致宋体',
+    stack: '"Songti SC", SimSun, "Noto Serif CJK SC", "Noto Serif SC", Georgia, serif',
+  },
+  kai: {
+    label: '书写楷体',
+    stack: '"Kaiti SC", KaiTi, STKaiti, "Noto Serif CJK SC", SimSun, Georgia, serif',
+  },
+  mono: {
+    label: '等宽字体',
+    stack: 'ui-monospace, SFMono-Regular, Consolas, Menlo, monospace',
+  },
+} as const;
+
+export type FontFamilyId = keyof typeof UI_FONTS;
+
+export function sanitizeFontFamily(input: unknown, fallback: FontFamilyId): FontFamilyId {
+  return typeof input === 'string' && Object.hasOwn(UI_FONTS, input)
+    ? (input as FontFamilyId)
+    : fallback;
+}
+
+export const EXPERIENCE_PRESETS = [
+  { id: 'minimal', label: '极简', description: '仅保留表盘与主要操作，收起专注辅助控件。' },
+  { id: 'default', label: '默认', description: '恢复标准导航、舞台布局与快捷操作。' },
+  { id: 'custom', label: '自定义', description: '保留你在布局工坊调整的布局与玻璃质感。' },
+] as const;
+
+export type ExperiencePresetId = (typeof EXPERIENCE_PRESETS)[number]['id'];

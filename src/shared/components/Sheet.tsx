@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, type KeyboardEventHandler, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
@@ -11,12 +11,16 @@ interface SheetProps {
   subtitle?: string;
   children: ReactNode;
   className?: string;
+  id?: string;
+  onKeyDown?: KeyboardEventHandler<HTMLDivElement>;
 }
 
 /**
  * iOS 液态玻璃浮层抽屉（高透空间背景模糊 + 双层折射边缘）
  */
-export function Sheet({ open, onClose, title, subtitle, children, className }: SheetProps) {
+export function Sheet({ open, onClose, title, subtitle, children, className, id, onKeyDown }: SheetProps) {
+  const headingId = useId();
+  const subtitleId = useId();
   useEffect(() => {
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -30,9 +34,13 @@ export function Sheet({ open, onClose, title, subtitle, children, className }: S
 
   return createPortal(
     <div
+      id={id}
+      onKeyDown={onKeyDown}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
+      aria-labelledby={title ? headingId : undefined}
+      aria-describedby={subtitle ? subtitleId : undefined}
     >
       <div
         className="absolute inset-0 bg-black/42 backdrop-blur-[4px] transition-opacity"
@@ -49,12 +57,12 @@ export function Sheet({ open, onClose, title, subtitle, children, className }: S
           <div className="flex items-start justify-between gap-4 mb-5">
             <div>
               {title && (
-                <h2 className="text-base font-semibold tracking-tight text-[var(--ink-1)]">
+                <h2 id={headingId} className="text-base font-semibold tracking-tight text-[var(--ink-1)]">
                   {title}
                 </h2>
               )}
               {subtitle && (
-                <p className="text-xs text-[var(--ink-2)] mt-1 leading-relaxed">{subtitle}</p>
+                <p id={subtitleId} className="text-xs text-[var(--ink-2)] mt-1 leading-relaxed">{subtitle}</p>
               )}
             </div>
             <button

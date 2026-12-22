@@ -12,7 +12,7 @@ import {
   Watch,
   Wind,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EffectiveNavLayout } from '@/app/AppShell';
 import { FOCUS_TAGS, SOUND_PRESETS } from '@/domain/constants/presets';
 import { calculateInsights } from '@/domain/engine/statsCalculator';
@@ -28,7 +28,6 @@ import { SoundQuickSheet } from '@/features/focus/components/SoundQuickSheet';
 import { useTimerDisplay } from '@/features/focus/hooks/useTimerTicker';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
-import { SceneArt } from '@/features/soundscape/components/SceneArt';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { playChime } from '@/infrastructure/audio/chimePlayer';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
@@ -69,11 +68,12 @@ interface DockButtonProps {
   label: string;
   title?: string;
   icon: ReactNode;
-  onClick: () => void;
+  onClick: (button: HTMLButtonElement) => void;
   on?: boolean;
   dot?: boolean;
   motion?: IconMotionVariant;
   className?: string;
+  dialog?: { id: string; open: boolean };
 }
 
 function DockButton({
@@ -85,6 +85,7 @@ function DockButton({
   dot,
   motion = 'pop',
   className,
+  dialog,
 }: DockButtonProps) {
   const [burst, setBurst] = useState(0);
 
@@ -92,13 +93,19 @@ function DockButton({
     <button
       type="button"
       aria-label={label}
+      aria-haspopup={dialog ? 'dialog' : undefined}
+      aria-expanded={dialog?.open}
+      aria-controls={dialog?.open ? dialog.id : undefined}
       title={title ?? label}
       data-on={on ? 'true' : undefined}
       className={cn('group dock-btn', className)}
+      onKeyDown={dialog ? (event) => {
+        if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();
+      } : undefined}
       onClick={(event) => {
         event.stopPropagation();
         setBurst((n) => n + 1);
-        onClick();
+        onClick(event.currentTarget);
       }}
     >
       <MotionIcon burstKey={burst} variant={motion} showHalo>
@@ -113,6 +120,8 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const [breathingOpen, setBreathingOpen] = useState(false);
   const [clockPickerOpen, setClockPickerOpen] = useState(false);
   const [soundSheetOpen, setSoundSheetOpen] = useState(false);
+  const soundSheetId = useId();
+  const soundSheetTrigger = useRef<HTMLButtonElement | null>(null);
   const [sessionSheetOpen, setSessionSheetOpen] = useState(false);
   const [layoutSheetOpen, setLayoutSheetOpen] = useState(false);
   const [rippleNonce, setRippleNonce] = useState(0);
@@ -139,7 +148,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const setDurationMinutes = useFocusStore((state) => state.setDurationMinutes);
   const completeCurrentPhase = useFocusStore((state) => state.completeCurrentPhase);
 
-  const theme = useSettingsStore((state) => state.theme);
   const soundChimeEnabled = useSettingsStore((state) => state.soundChimeEnabled);
   const customDurations = useSettingsStore((state) => state.customDurations);
   const clockFace = useSettingsStore((state) => state.clockFace);
@@ -152,7 +160,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
 
   const soundEnabled = useSoundStore((state) => state.enabled);
   const activePresetId = useSoundStore((state) => state.activePresetId);
-  const applyPreset = useSoundStore((state) => state.applyPreset);
   const pushToast = useToastStore((state) => state.push);
 
   const { view, formattedTime, phaseLabel, activeLabel } = useTimerDisplay();
@@ -167,7 +174,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const isIdle = snapshot.status === 'idle';
   const isLandscapePhone = formFactor === 'phone-landscape';
   const isDesktop = formFactor === 'desktop';
-  const isLight = theme === 'paper';
   const supportsPiP = platform.getCapabilities().supportsDocumentPiP;
   const anySheetOpen =
     breathingOpen || clockPickerOpen || soundSheetOpen || sessionSheetOpen || layoutSheetOpen;
@@ -296,6 +302,17 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
     open(true);
   };
 
+  const openSoundSheet = (button: HTMLButtonElement) => {
+    soundSheetTrigger.current = button;
+    openSheet(setSoundSheetOpen);
+  };
+
+  const closeSoundSheet = useCallback(() => {
+    setSoundSheetOpen(false);
+    soundSheetTrigger.current?.focus({ preventScroll: true });
+    soundSheetTrigger.current = null;
+  }, []);
+
   // ---------- 可自由增减与排序的快捷 Dock 按钮渲染器 ----------
   const renderCustomDockItem = (itemId: DockItemId): ReactNode => {
     switch (itemId) {
@@ -303,11 +320,12 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
         return (
           <DockButton
             key="sound"
-            label={soundEnabled ? '声景（播放中）' : '声景'}
-            title="声景与背景 (M 静音)"
+            label={soundEnabled ? '打开声景轮盘（播放中）' : '打开声景轮盘'}
+            title="打开声景轮盘 (M 静音)"
+            dialog={{ id: soundSheetId, open: soundSheetOpen }}
             on={soundEnabled}
             motion="wave"
-            onClick={() => openSheet(setSoundSheetOpen)}
+            onClick={openSoundSheet}
             icon={
               soundEnabled ? (
                 <span className="inline-flex items-end gap-[2.5px] h-4">
@@ -555,7 +573,7 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
         onSelect={setClockFace}
         onClose={() => setClockPickerOpen(false)}
       />
-      <SoundQuickSheet open={soundSheetOpen} onClose={() => setSoundSheetOpen(false)} />
+      <SoundQuickSheet id={soundSheetId} open={soundSheetOpen} onClose={closeSoundSheet} />
       <SessionSheet
         open={sessionSheetOpen}
         onClose={() => setSessionSheetOpen(false)}
@@ -722,40 +740,23 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {SOUND_PRESETS.map((preset) => {
-                  const active = activePresetId === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        triggerTactile('press');
-                        void applyPreset(preset.id);
-                      }}
-                      className={cn(
-                        'relative h-14 rounded-xl overflow-hidden border text-left cursor-pointer transition-all active:scale-92',
-                        active
-                          ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/50'
-                          : 'border-white/12 hover:border-white/25',
-                      )}
-                    >
-                      <SceneArt preset={preset} isLight={isLight} active={active} className="h-full w-full">
-                        <div className="h-full p-1.5 flex items-end">
-                          <span
-                            className={cn(
-                              'text-[10px] font-semibold truncate',
-                              isLight ? 'text-[#1c1814]' : 'text-white',
-                            )}
-                          >
-                            {preset.name}
-                          </span>
-                        </div>
-                      </SceneArt>
-                    </button>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={soundSheetOpen}
+                aria-controls={soundSheetOpen ? soundSheetId : undefined}
+                onKeyDown={(event) => {
+                  if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();
+                }}
+                onClick={(event) => openSoundSheet(event.currentTarget)}
+                className="surface-panel w-full min-h-11 rounded-xl px-3 flex items-center gap-2 text-xs cursor-pointer"
+              >
+                <AudioLines className="h-4 w-4" aria-hidden="true" />
+                <span>打开声景轮盘</span>
+                <span className="ml-auto text-[var(--ink-2)] truncate">
+                  {SOUND_PRESETS.find((preset) => preset.id === activePresetId)?.name ?? '自定义声景'}
+                </span>
+              </button>
             </GlassCard>
           </div>
         </div>

@@ -474,7 +474,7 @@ export interface DockItemMeta {
 }
 
 export const DOCK_ITEM_CATALOG: DockItemMeta[] = [
-  { id: 'sound', label: '声景', description: '快速打开场景与主页动态背景抽屉' },
+  { id: 'sound', label: '声景', description: '打开声景轮盘，滑动选择专注场景' },
   { id: 'clock', label: '表盘', description: '6 款工业与极简钟表样式速切' },
   { id: 'breathe', label: '呼吸', description: '方块 4-4-4-4 与 4-7-8 呼吸引导' },
   { id: 'setup', label: '专注设定', description: '切换番茄/正计时模式、分类与意图' },
