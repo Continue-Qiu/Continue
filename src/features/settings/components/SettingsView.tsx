@@ -312,7 +312,7 @@ export function SettingsView() {
 
       <GlassCard className="space-y-3">
         <h2 id="experience-heading" className="text-sm font-semibold text-[var(--ink-1)]">体验预设</h2>
-        <div role="group" aria-labelledby="experience-heading" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div role="group" aria-labelledby="experience-heading" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {EXPERIENCE_PRESETS.map(({ id, label, description }) => (
             <button
               key={id}

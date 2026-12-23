@@ -77,6 +77,7 @@ const BACKDROP_OPTIONS: Array<{ id: AmbientBackdropMode; label: string }> = [
 const STYLE_OPTIONS: Array<{ id: AmbientStyleId; label: string }> = [
   { id: 'silk', label: '丝绒' },
   { id: 'glow', label: '光晕' },
+  { id: 'mono-flow', label: '纯色流' },
 ];
 
 function faderStyle(value: number, color = 'var(--accent)'): CSSProperties {
@@ -198,10 +199,12 @@ export function SoundscapeView() {
                 ? '已关闭动态背景'
                 : ambientStyle === 'silk'
                   ? '哑光丝绒 · 慢速流褶'
-                  : '经典光晕 · 柔雾漫移'}
+                  : ambientStyle === 'mono-flow'
+                    ? '纯色慢流 · 同系呼吸'
+                    : '经典光晕 · 柔雾漫移'}
             </span>
           </summary>
-          <p className="mt-3 text-xs text-[var(--ink-2)]">背景会随沉浸场景改变颜色和节奏；关闭后仍可切换音效。</p>
+          <p className="mt-3 text-xs text-[var(--ink-2)]">丝绒与光晕随沉浸场景变色，纯色流以当前主题纯色做低对比度同系流动；关闭后仍可切换音效。</p>
           <div className="mt-3 flex items-center gap-2 flex-wrap">
             {ambientBackdrop !== 'off' && (
               <SegmentedControl

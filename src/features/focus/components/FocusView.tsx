@@ -610,8 +610,8 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
     },
   };
 
-  // 1. 手机横屏桌面时钟布局
-  if (isLandscapePhone) {
+  // 1. 手机横屏桌面时钟布局（StandBy 待机巨幕表盘走居中全铺巨幕布局，占满视觉中心）
+  if (isLandscapePhone && clockFace !== 'standby') {
     return (
       <div
         {...interactionHandlers}
@@ -774,12 +774,22 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
         style={{ paddingTop: padding.top, paddingBottom: padding.bottom }}
       >
         {/* 顶部：一行细字状态（支持在布局工坊中按需隐藏） */}
-        <header className="shrink-0 h-10 flex items-center justify-center w-full">
+        <header
+          className={cn(
+            'shrink-0 flex items-center justify-center w-full',
+            isLandscapePhone ? 'h-6' : 'h-10',
+          )}
+        >
           {statusLine}
         </header>
 
         {/* 中央：放大的主视觉钟表 */}
-        <div className="relative flex-1 min-h-0 w-full flex items-center justify-center py-2 sm:py-4">
+        <div
+          className={cn(
+            'relative flex-1 min-h-0 w-full flex items-center justify-center',
+            isLandscapePhone ? 'py-0.5' : 'py-2 sm:py-4',
+          )}
+        >
           {rippleNonce > 0 && (
             <span
               key={rippleNonce}

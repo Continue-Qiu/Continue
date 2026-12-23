@@ -31,6 +31,7 @@ export function sanitizeFontFamily(input: unknown, fallback: FontFamilyId): Font
 
 export const EXPERIENCE_PRESETS = [
   { id: 'minimal', label: '极简', description: '仅保留表盘与主要操作，收起专注辅助控件。' },
+  { id: 'standby', label: '待机巨幕', description: '纯色流动背景搭配 StandBy 超大数字时钟。' },
   { id: 'default', label: '默认', description: '恢复标准导航、舞台布局与快捷操作。' },
   { id: 'custom', label: '自定义', description: '保留你在布局工坊调整的布局与玻璃质感。' },
 ] as const;

@@ -398,6 +398,40 @@ function GlowBackdrop({
   );
 }
 
+/**
+ * 风格三：纯色同系慢流（纯 CSS GPU 合成，仅使用 transform 与 opacity，零逐帧像素计算）
+ */
+function MonoFlowBackdrop({
+  mode,
+  theme,
+  timerRunning,
+}: {
+  mode: Exclude<AmbientBackdropMode, 'off'>;
+  theme: ThemeId;
+  activePresetId: string;
+  timerRunning: boolean;
+  phase: TimerPhase;
+}) {
+  const isLight = theme === 'paper';
+
+  return (
+    <div
+      className="ambient-stage ambient-stage-mono"
+      data-intensity={mode}
+      data-running={timerRunning ? 'true' : 'false'}
+      aria-hidden="true"
+    >
+      <div className="ambient-mono-field" />
+      <div
+        className="ambient-vignette"
+        style={{
+          opacity: timerRunning ? (isLight ? 0.22 : 0.38) : isLight ? 0.1 : 0.22,
+        }}
+      />
+    </div>
+  );
+}
+
 export function AmbientCanvas() {
   const mode = useSettingsStore((state) => state.ambientBackdrop);
   const style = useSettingsStore((state) => state.ambientStyle);
@@ -411,11 +445,16 @@ export function AmbientCanvas() {
     return null;
   }
 
-  const Backdrop = style === 'glow' ? GlowBackdrop : SilkBackdrop;
+  const Backdrop =
+    style === 'mono-flow'
+      ? MonoFlowBackdrop
+      : style === 'glow'
+        ? GlowBackdrop
+        : SilkBackdrop;
   return (
     <div className="scene-backdrop" data-transition={sceneTransition} data-scene={activePresetId} aria-hidden="true">
       <Backdrop
-        key={activePresetId}
+        key={style === 'mono-flow' ? 'mono-flow' : activePresetId}
         mode={mode}
         theme={theme}
         activePresetId={activePresetId}

@@ -73,6 +73,37 @@ describe('settings experience and typography', () => {
     expect(new Set(Object.values(UI_FONTS).map(({ stack }) => stack)).size).toBe(5);
   });
 
+  it('applies standby preset with mono-flow backdrop and StandBy clock face', () => {
+    get().setAmbientBackdrop('off');
+    get().applyExperiencePreset('standby');
+    expect(get()).toMatchObject({
+      experiencePreset: 'standby',
+      clockFace: 'standby',
+      ambientStyle: 'mono-flow',
+      ambientBackdrop: 'immersive',
+      showQuickAdjust: false,
+      showFocusDock: true,
+    });
+
+    const backup = buildBackupPayload({ sessions: [], sound: {}, settings: extractPersistedSettings(get()) });
+    get().resetDefaults();
+    const restored = parseBackupFile(JSON.stringify(backup));
+    get().hydrate(restored?.settings as Parameters<ReturnType<typeof get>['hydrate']>[0]);
+    expect(get()).toMatchObject({
+      experiencePreset: 'standby',
+      clockFace: 'standby',
+      ambientStyle: 'mono-flow',
+    });
+
+    get().applyExperiencePreset('default');
+    expect(get()).toMatchObject({
+      experiencePreset: 'default',
+      clockFace: 'chronograph',
+      ambientStyle: 'silk',
+      showQuickAdjust: true,
+    });
+  });
+
   it('renders collapsed secondary controls, local font choices, and the package version', () => {
     const markup = renderToStaticMarkup(createElement(SettingsView));
     expect(markup.match(/<details\b[^>]*>/g)).toHaveLength(6);

@@ -6,7 +6,7 @@ import { Sheet } from '@/shared/components/Sheet';
 import { cn } from '@/shared/utils/cn';
 
 /**
- * 6 款表盘的精致微缩矢量示意图（弹窗与设置页共用）
+ * 7 款表盘的精致微缩矢量示意图（弹窗与设置页共用）
  */
 export function ClockFacePreview({ id, active }: { id: ClockFaceId; active: boolean }) {
   const accent = active ? 'var(--accent)' : 'var(--ink-2)';
@@ -110,6 +110,39 @@ export function ClockFacePreview({ id, active }: { id: ClockFaceId; active: bool
             );
           }),
         )}
+      </svg>
+    );
+  }
+
+  if (id === 'standby') {
+    return (
+      <svg viewBox="0 0 80 48" className="w-full h-12" aria-hidden="true">
+        <text
+          x="39"
+          y="29"
+          textAnchor="end"
+          fill="var(--ink-1)"
+          fontSize="21"
+          fontWeight="800"
+          letterSpacing="-0.8"
+        >
+          25
+        </text>
+        <circle cx="41.5" cy="18.5" r="1.35" fill={accent} />
+        <circle cx="41.5" cy="25.5" r="1.35" fill={accent} />
+        <text
+          x="44"
+          y="29"
+          textAnchor="start"
+          fill={accent}
+          fontSize="21"
+          fontWeight="800"
+          letterSpacing="-0.8"
+        >
+          00
+        </text>
+        <rect x="22" y="37" width="36" height="2.4" rx="1.2" fill={dim} />
+        <rect x="22" y="37" width="22" height="2.4" rx="1.2" fill={accent} />
       </svg>
     );
   }

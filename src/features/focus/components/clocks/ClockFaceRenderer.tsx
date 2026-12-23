@@ -7,6 +7,7 @@ import { ChronographClock } from '@/features/focus/components/clocks/Chronograph
 import { DotMatrixClock } from '@/features/focus/components/clocks/DotMatrixClock';
 import { EditorialClock } from '@/features/focus/components/clocks/EditorialClock';
 import { FlipClock } from '@/features/focus/components/clocks/FlipClock';
+import { StandByClock } from '@/features/focus/components/clocks/StandByClock';
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { VesselClock } from '@/features/focus/components/clocks/VesselClock';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
@@ -47,10 +48,11 @@ export function ClockFaceRenderer({
         {clockFace === 'editorial' && <EditorialClock {...props} />}
         {clockFace === 'dotmatrix' && <DotMatrixClock {...props} />}
         {clockFace === 'vessel' && <VesselClock {...props} />}
+        {clockFace === 'standby' && <StandByClock {...props} />}
       </div>
 
-      {/* 统一的空闲态液态玻璃微调胶囊 */}
-      {showQuickAdjust && (
+      {/* 统一的空闲态液态玻璃微调胶囊（StandBy 专注运行态自动收起底部文案保持纯净） */}
+      {showQuickAdjust && !(clockFace === 'standby' && !canAdjust) && (
         <div
           className={cn(
             'flex items-center justify-center gap-3',

@@ -38,7 +38,18 @@ interface ExperienceLayout {
 }
 
 const VALID_DOCK_IDS = new Set<DockItemId>(DOCK_ITEM_CATALOG.map((item) => item.id));
+const VALID_CLOCK_IDS = new Set<ClockFaceId>(CLOCK_FACES.map((item) => item.id));
 const VALID_ACCENT_CHOICES = new Set<string>(['theme', ...ACCENT_PRESETS.map((item) => item.id)]);
+
+function sanitizeAmbientStyle(input: unknown, fallback: AmbientStyleId): AmbientStyleId {
+  return input === 'silk' || input === 'glow' || input === 'mono-flow' ? input : fallback;
+}
+
+function sanitizeClockFace(input: unknown, fallback: ClockFaceId): ClockFaceId {
+  return typeof input === 'string' && VALID_CLOCK_IDS.has(input as ClockFaceId)
+    ? (input as ClockFaceId)
+    : fallback;
+}
 
 function sanitizeAccentChoice(input: unknown, fallback: AccentChoice): AccentChoice {
   return typeof input === 'string' && VALID_ACCENT_CHOICES.has(input)
@@ -133,6 +144,13 @@ const MINIMAL_LAYOUT_SETTINGS: ExperienceLayout = {
   showFocusDock: false,
 };
 
+const STANDBY_LAYOUT_SETTINGS: ExperienceLayout = {
+  ...DEFAULT_LAYOUT_SETTINGS,
+  showStatusLine: true,
+  showQuickAdjust: false,
+  showFocusDock: true,
+};
+
 function sanitizeLayout(input: Partial<ExperienceLayout>, fallback: ExperienceLayout): ExperienceLayout {
   const validNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
   return {
@@ -162,14 +180,27 @@ function layoutMatches(layout: ExperienceLayout, preset: ExperienceLayout): bool
 
 function readExperience(input: Partial<PersistedSettings>, fallback: PersistedSettings) {
   const layout = sanitizeLayout(input, fallback);
-  const explicitPreset = input.experiencePreset === 'custom' || input.experiencePreset === 'minimal' ||
-    input.experiencePreset === 'default' ? input.experiencePreset : undefined;
+  const explicitPreset =
+    input.experiencePreset === 'custom' ||
+    input.experiencePreset === 'minimal' ||
+    input.experiencePreset === 'standby' ||
+    input.experiencePreset === 'default'
+      ? input.experiencePreset
+      : undefined;
   const keepCustom = explicitPreset === 'custom' ||
     (!explicitPreset && fallback.experiencePreset === 'custom' && layoutMatches(layout, fallback));
+  const effectiveClock = sanitizeClockFace(input.clockFace, fallback.clockFace);
+  const effectiveStyle = sanitizeAmbientStyle(input.ambientStyle, fallback.ambientStyle);
+  const isStandbyMatch =
+    layoutMatches(layout, STANDBY_LAYOUT_SETTINGS) &&
+    effectiveClock === 'standby' &&
+    effectiveStyle === 'mono-flow';
   const experiencePreset: ExperiencePresetId = keepCustom
     ? 'custom'
-    : layoutMatches(layout, DEFAULT_LAYOUT_SETTINGS) ? 'default'
-      : layoutMatches(layout, MINIMAL_LAYOUT_SETTINGS) ? 'minimal' : 'custom';
+    : (explicitPreset === 'standby' && layoutMatches(layout, STANDBY_LAYOUT_SETTINGS)) || isStandbyMatch
+      ? 'standby'
+      : layoutMatches(layout, DEFAULT_LAYOUT_SETTINGS) ? 'default'
+        : layoutMatches(layout, MINIMAL_LAYOUT_SETTINGS) ? 'minimal' : 'custom';
   const saved = input.customExperienceLayout === undefined ? fallback.customExperienceLayout : input.customExperienceLayout;
   return {
     ...layout,
@@ -209,6 +240,8 @@ function loadInitialSettings(): PersistedSettings {
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
+    clockFace: sanitizeClockFace(stored.clockFace, DEFAULT_SETTINGS.clockFace),
+    ambientStyle: sanitizeAmbientStyle(stored.ambientStyle, DEFAULT_SETTINGS.ambientStyle),
     ...readExperience(stored, DEFAULT_SETTINGS),
     fontFamily: sanitizeFontFamily(stored.fontFamily, DEFAULT_SETTINGS.fontFamily),
     customDurations: {
@@ -273,12 +306,32 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   applyExperiencePreset: (experiencePreset) => {
     set((state) => {
       if (state.experiencePreset === experiencePreset) return {};
-      const layout = experiencePreset === 'default' ? DEFAULT_LAYOUT_SETTINGS
-        : experiencePreset === 'minimal' ? MINIMAL_LAYOUT_SETTINGS
-          : state.customExperienceLayout ?? state;
+      const layout =
+        experiencePreset === 'default'
+          ? DEFAULT_LAYOUT_SETTINGS
+          : experiencePreset === 'minimal'
+            ? MINIMAL_LAYOUT_SETTINGS
+            : experiencePreset === 'standby'
+              ? STANDBY_LAYOUT_SETTINGS
+              : state.customExperienceLayout ?? state;
       const copy = sanitizeLayout(layout, DEFAULT_LAYOUT_SETTINGS);
+      const leavingStandby = state.experiencePreset === 'standby' && experiencePreset !== 'standby';
+      const standbyPatch: Partial<PersistedSettings> =
+        experiencePreset === 'standby'
+          ? {
+              clockFace: 'standby',
+              ambientStyle: 'mono-flow',
+              ambientBackdrop: state.ambientBackdrop === 'off' ? 'immersive' : state.ambientBackdrop,
+            }
+          : leavingStandby && experiencePreset === 'default'
+            ? {
+                clockFace: state.clockFace === 'standby' ? DEFAULT_SETTINGS.clockFace : state.clockFace,
+                ambientStyle: state.ambientStyle === 'mono-flow' ? DEFAULT_SETTINGS.ambientStyle : state.ambientStyle,
+              }
+            : {};
       return {
         ...copy,
+        ...standbyPatch,
         experiencePreset,
         customExperienceLayout: experiencePreset === 'custom' ? copy : state.customExperienceLayout,
       };
@@ -286,7 +339,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persistSettings(get());
   },
   setClockFace: (clockFace) => {
-    set({ clockFace });
+    set((state) => ({
+      clockFace,
+      ...(state.experiencePreset === 'standby' && clockFace !== 'standby'
+        ? { experiencePreset: 'custom' as const }
+        : {}),
+    }));
     persistSettings(get());
   },
   setAmbientBackdrop: (ambientBackdrop) => {
@@ -294,7 +352,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persistSettings(get());
   },
   setAmbientStyle: (ambientStyle) => {
-    set({ ambientStyle });
+    set((state) => ({
+      ambientStyle,
+      ...(state.experiencePreset === 'standby' && ambientStyle !== 'mono-flow'
+        ? { experiencePreset: 'custom' as const }
+        : {}),
+    }));
     persistSettings(get());
   },
   setSoundProfile: (soundProfile) => {
@@ -401,12 +464,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   hydrate: (payload) => {
     set((state) => ({
       theme: payload.theme ?? state.theme,
-      clockFace: payload.clockFace ?? state.clockFace,
+      clockFace: sanitizeClockFace(payload.clockFace, state.clockFace),
       ambientBackdrop: payload.ambientBackdrop ?? state.ambientBackdrop,
-      ambientStyle:
-        payload.ambientStyle === 'silk' || payload.ambientStyle === 'glow'
-          ? payload.ambientStyle
-          : state.ambientStyle,
+      ambientStyle: sanitizeAmbientStyle(payload.ambientStyle, state.ambientStyle),
       soundProfile:
         payload.soundProfile === 'crystal' ||
         payload.soundProfile === 'mechanical' ||

@@ -368,6 +368,13 @@ export const CLOCK_FACES: ClockFaceMeta[] = [
     description: '立式玻璃刻度槽与平缓升降液位，具象呈现余量。',
     supportsDialDrag: false,
   },
+  {
+    id: 'standby',
+    name: '待机巨幕',
+    english: 'StandBy',
+    description: 'iOS 待机风格圆润超大数字，竖屏双行叠排、横屏铺满视觉中心。',
+    supportsDialDrag: false,
+  },
 ];
 
 export const MIN_RECORDABLE_FOCUS_SECONDS = 15;
@@ -475,7 +482,7 @@ export interface DockItemMeta {
 
 export const DOCK_ITEM_CATALOG: DockItemMeta[] = [
   { id: 'sound', label: '声景', description: '打开声景轮盘，滑动选择专注场景' },
-  { id: 'clock', label: '表盘', description: '6 款工业与极简钟表样式速切' },
+  { id: 'clock', label: '表盘', description: '7 款工业与待机巨幕钟表样式速切' },
   { id: 'breathe', label: '呼吸', description: '方块 4-4-4-4 与 4-7-8 呼吸引导' },
   { id: 'setup', label: '专注设定', description: '切换番茄/正计时模式、分类与意图' },
   { id: 'layout', label: '布局工坊', description: '自定义导航位置、玻璃通透度与表盘缩放' },

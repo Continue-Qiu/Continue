@@ -34,6 +34,9 @@
   --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.09) inset, 0 4px 14px rgba(0, 0, 0, 0.28);
   --shadow-well: 0 2px 12px rgba(0, 0, 0, 0.38) inset, 0 1px 0 rgba(255, 252, 245, 0.05);
   --grain-opacity: 0.032;
+  --mono-wave-a: rgba(46, 43, 38, 0.58);
+  --mono-wave-b: rgba(31, 29, 26, 0.68);
+  --mono-wave-c: rgba(62, 57, 50, 0.36);
 
   /* 统一原生 + Web 安全区（彻底修复 Android 15 顶部与边缘适配） */
   --safe-top: max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px));
@@ -74,6 +77,9 @@
   --shadow-control: 0 1px 0 rgba(255, 255, 255, 0.88) inset, 0 2px 8px rgba(28, 27, 24, 0.08);
   --shadow-well: 0 2px 8px rgba(28, 27, 24, 0.065) inset, 0 1px 0 rgba(255, 255, 255, 0.85);
   --grain-opacity: 0.025;
+  --mono-wave-a: rgba(224, 217, 203, 0.64);
+  --mono-wave-b: rgba(255, 253, 249, 0.88);
+  --mono-wave-c: rgba(212, 204, 188, 0.46);
 }
 
 [data-theme="forest"] {
@@ -108,6 +114,9 @@
   --shadow-control: 0 1px 0 rgba(236, 239, 233, 0.08) inset, 0 4px 14px rgba(0, 0, 0, 0.3);
   --shadow-well: 0 2px 12px rgba(0, 0, 0, 0.4) inset, 0 1px 0 rgba(236, 239, 233, 0.04);
   --grain-opacity: 0.032;
+  --mono-wave-a: rgba(26, 42, 36, 0.6);
+  --mono-wave-b: rgba(19, 30, 26, 0.72);
+  --mono-wave-c: rgba(39, 58, 50, 0.38);
 }
 
 @layer base {
@@ -183,7 +192,7 @@
   padding-right: var(--safe-right);
 }
 
-/* 全屏动态氛围舞台（同时支持「哑光丝绒流体」与「经典柔雾光晕」两套引擎） */
+/* 全屏动态氛围舞台（支持「哑光丝绒流体」、「经典柔雾光晕」与「纯色同系慢流」三套引擎） */
 .scene-backdrop {
   position: fixed;
   inset: 0;
@@ -220,6 +229,129 @@
 .ambient-stage-glow {
   inset: -4%;
   will-change: opacity;
+}
+
+/* 风格三：纯色同系流动背景（纯 CSS GPU 合成，仅动画 transform 与 opacity，零 CPU 像素计算） */
+.ambient-stage-mono {
+  background-color: var(--surface-0);
+  --mono-layer-alpha: 0.92;
+}
+
+.ambient-stage-mono[data-intensity='subtle'] {
+  --mono-layer-alpha: 0.56;
+}
+
+.ambient-stage-mono[data-running='true'] {
+  --mono-layer-alpha: 0.8;
+}
+
+.ambient-stage-mono[data-intensity='subtle'][data-running='true'] {
+  --mono-layer-alpha: 0.48;
+}
+
+.ambient-mono-field {
+  position: absolute;
+  inset: 0;
+  opacity: var(--mono-layer-alpha);
+  transition: opacity 0.9s ease;
+}
+
+.ambient-stage-mono::before,
+.ambient-stage-mono::after,
+.ambient-mono-field::before {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+}
+
+.ambient-stage-mono::before {
+  width: 124vmax;
+  height: 124vmax;
+  top: -32vmax;
+  left: -26vmax;
+  opacity: 0.86;
+  background: radial-gradient(
+    circle at 46% 46%,
+    var(--mono-wave-a) 0%,
+    transparent 68%
+  );
+  animation: mono-flow-a 20s ease-in-out infinite alternate;
+}
+
+.ambient-stage-mono::after {
+  width: 132vmax;
+  height: 132vmax;
+  bottom: -36vmax;
+  right: -28vmax;
+  opacity: 0.82;
+  background: radial-gradient(
+    circle at 54% 54%,
+    var(--mono-wave-b) 0%,
+    transparent 70%
+  );
+  animation: mono-flow-b 28s ease-in-out -8s infinite alternate-reverse;
+}
+
+.ambient-mono-field::before {
+  width: 112vmax;
+  height: 112vmax;
+  top: -10vmax;
+  left: 6vmax;
+  opacity: 0.76;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--mono-wave-c) 0%,
+    transparent 66%
+  );
+  animation: mono-flow-c 24s ease-in-out -14s infinite alternate;
+}
+
+@keyframes mono-flow-a {
+  0% {
+    transform: translate3d(-4vw, -3vh, 0) scale(0.96);
+    opacity: 0.68;
+  }
+  50% {
+    transform: translate3d(9vw, 7vh, 0) scale(1.07);
+    opacity: 0.94;
+  }
+  100% {
+    transform: translate3d(4vw, 13vh, 0) scale(1.01);
+    opacity: 0.76;
+  }
+}
+
+@keyframes mono-flow-b {
+  0% {
+    transform: translate3d(3vw, 4vh, 0) scale(1.05);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(-10vw, -8vh, 0) scale(0.94);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(-5vw, -14vh, 0) scale(1.08);
+    opacity: 0.78;
+  }
+}
+
+@keyframes mono-flow-c {
+  0% {
+    transform: translate3d(-6vw, 5vh, 0) scale(0.94);
+    opacity: 0.54;
+  }
+  50% {
+    transform: translate3d(8vw, -6vh, 0) scale(1.1);
+    opacity: 0.88;
+  }
+  100% {
+    transform: translate3d(2vw, 8vh, 0) scale(0.99);
+    opacity: 0.64;
+  }
 }
 
 .ambient-silk-canvas {
@@ -738,6 +870,9 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   .ambient-drift-b,
   .ambient-drift-c,
   .ambient-drift-break,
+  .ambient-stage-mono::before,
+  .ambient-stage-mono::after,
+  .ambient-mono-field::before,
   .view-enter,
   .sheet-enter,
   .toast-enter,
@@ -1107,4 +1242,70 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 
 .icon-live-cadence {
   animation: icon-live-cadence 1.52s ease-in-out infinite;
+}
+
+/* ============================================================
+ * iOS StandBy 待机巨幕数字表盘（竖屏双行叠排 / 横屏与桌面巨幕居中）
+ * ============================================================ */
+.standby-stage {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.standby-digits {
+  font-family:
+    "SF Pro Rounded", ui-rounded, "SF Pro Display", "Inter", "HarmonyOS Sans",
+    "MiSans", "PingFang SC", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  letter-spacing: -0.042em;
+  line-height: 0.88;
+}
+
+/* 默认：手机 / 平板竖屏双行上下大字叠排 */
+.standby-stack-portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 0.86;
+  font-size: clamp(78px, min(43vw, 20.5dvh), 220px);
+  font-size: clamp(78px, min(45cqw, 20.5dvh), 220px);
+}
+
+.standby-row-landscape {
+  display: none;
+}
+
+/* 横屏设备与宽屏桌面端：单行超大数字铺满视觉中心 */
+@media (orientation: landscape), ((pointer: fine) and (min-width: 1025px)) {
+  .standby-stage:not([data-force-stack='true']) .standby-stack-portrait {
+    display: none;
+  }
+
+  .standby-stage:not([data-force-stack='true']) .standby-row-landscape {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    line-height: 0.88;
+    font-size: clamp(68px, min(22vw, 35dvh), 256px);
+    font-size: clamp(68px, min(25cqw, 35dvh), 256px);
+  }
+
+  .standby-stage:not([data-force-stack='true']) .standby-row-landscape[data-long='true'] {
+    font-size: clamp(50px, min(14.5vw, 30dvh), 184px);
+    font-size: clamp(50px, min(16cqw, 30dvh), 184px);
+  }
+}
+
+.standby-stage[data-compact='true'] .standby-stack-portrait {
+  display: none;
+}
+
+.standby-stage[data-compact='true'] .standby-row-landscape {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-size: clamp(56px, 24dvh, 112px);
 }

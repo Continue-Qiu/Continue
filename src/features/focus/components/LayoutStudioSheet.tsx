@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { ACCENT_PRESETS, DOCK_ITEM_CATALOG } from '@/domain/constants/presets';
-import type { DockItemId, FocusStageLayout, NavPosition } from '@/domain/models/focus';
+import type { AmbientStyleId, DockItemId, FocusStageLayout, NavPosition } from '@/domain/models/focus';
 import {
   useSettingsStore,
   type AccentChoice,
@@ -72,6 +72,8 @@ function MiniSwitch({
  */
 export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
   const theme = useSettingsStore((s) => s.theme);
+  const ambientBackdrop = useSettingsStore((s) => s.ambientBackdrop);
+  const ambientStyle = useSettingsStore((s) => s.ambientStyle);
   const navPosition = useSettingsStore((s) => s.navPosition);
   const focusStageLayout = useSettingsStore((s) => s.focusStageLayout);
   const clockScale = useSettingsStore((s) => s.clockScale);
@@ -83,6 +85,8 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
   const glassBlur = useSettingsStore((s) => s.glassBlur);
   const accentPreset = useSettingsStore((s) => s.accentPreset);
 
+  const setAmbientBackdrop = useSettingsStore((s) => s.setAmbientBackdrop);
+  const setAmbientStyle = useSettingsStore((s) => s.setAmbientStyle);
   const setNavPosition = useSettingsStore((s) => s.setNavPosition);
   const setFocusStageLayout = useSettingsStore((s) => s.setFocusStageLayout);
   const setClockScale = useSettingsStore((s) => s.setClockScale);
@@ -172,6 +176,32 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
               ]}
               value={focusStageLayout}
               onChange={setFocusStageLayout}
+            />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
+              动态背景引擎
+            </span>
+            <SegmentedControl<'off' | AmbientStyleId>
+              size="sm"
+              options={[
+                { id: 'off', label: '关闭' },
+                { id: 'silk', label: '丝绒' },
+                { id: 'glow', label: '光晕' },
+                { id: 'mono-flow', label: '纯色流' },
+              ]}
+              value={ambientBackdrop === 'off' ? 'off' : ambientStyle}
+              onChange={(next) => {
+                if (next === 'off') {
+                  setAmbientBackdrop('off');
+                  return;
+                }
+                setAmbientStyle(next);
+                if (ambientBackdrop === 'off') {
+                  setAmbientBackdrop('immersive');
+                }
+              }}
             />
           </div>
         </section>

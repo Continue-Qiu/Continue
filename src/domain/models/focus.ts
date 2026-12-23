@@ -8,7 +8,7 @@ export type ThemeId = 'obsidian' | 'forest' | 'paper';
 
 export type AmbientBackdropMode = 'off' | 'subtle' | 'immersive';
 
-export type AmbientStyleId = 'silk' | 'glow';
+export type AmbientStyleId = 'silk' | 'glow' | 'mono-flow';
 
 /** 交互微音效与钟磬提示音风格 */
 export type SoundProfileId = 'crystal' | 'mechanical' | 'zen';
@@ -31,7 +31,8 @@ export type ClockFaceId =
   | 'bauhaus'
   | 'editorial'
   | 'dotmatrix'
-  | 'vessel';
+  | 'vessel'
+  | 'standby';
 
 export interface FocusModePreset {
   id: FocusModeId;
