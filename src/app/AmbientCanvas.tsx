@@ -78,11 +78,11 @@ function computeMatteTarget(
   const raw = resolveSilkStops(scene, isLight);
   const base = THEME_BASE[theme];
 
-  const baseStrength = mode === 'subtle' ? (isLight ? 0.34 : 0.36) : isLight ? 0.62 : 0.66;
-  const runAtten = timerRunning ? 0.88 : 1;
+  const baseStrength = mode === 'subtle' ? (isLight ? 0.42 : 0.45) : isLight ? 0.72 : 0.76;
+  const runAtten = timerRunning ? 1.0 : 0.94;
   const strength = baseStrength * runAtten;
 
-  const valley = mixRgb(base, raw.valley, isLight ? strength * 0.72 : 0.76);
+  const valley = mixRgb(base, raw.valley, isLight ? strength * 0.76 : 0.8);
   const primary = mixRgb(base, raw.primary, strength);
   let secondary = mixRgb(base, raw.secondary, strength);
 
@@ -90,7 +90,7 @@ function computeMatteTarget(
     secondary = mixRgb(secondary, isLight ? BREAK_TINT_LIGHT : BREAK_TINT_DARK, 0.35);
   }
 
-  const lift = mixRgb(primary, raw.crest, isLight ? 0.3 : 0.26);
+  const lift = mixRgb(primary, raw.crest, timerRunning ? (isLight ? 0.44 : 0.42) : isLight ? 0.3 : 0.26);
 
   return {
     valley,
@@ -445,16 +445,18 @@ export function AmbientCanvas() {
     return null;
   }
 
+  // 专注开始后，统一切换为与声景一致的 iOS 丝绒流动效果（速率放慢、柔和沉浸）
+  const activeEngine = timerRunning ? 'silk' : style;
   const Backdrop =
-    style === 'mono-flow'
+    activeEngine === 'mono-flow'
       ? MonoFlowBackdrop
-      : style === 'glow'
+      : activeEngine === 'glow'
         ? GlowBackdrop
         : SilkBackdrop;
   return (
     <div className="scene-backdrop" data-transition={sceneTransition} data-scene={activePresetId} aria-hidden="true">
       <Backdrop
-        key={style === 'mono-flow' ? 'mono-flow' : activePresetId}
+        key={activeEngine === 'mono-flow' ? 'mono-flow' : activePresetId}
         mode={mode}
         theme={theme}
         activePresetId={activePresetId}

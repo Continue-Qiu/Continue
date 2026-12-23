@@ -26,15 +26,15 @@ export function Button({
 
   const variantClasses: Record<ButtonVariant, string> = {
     primary:
-      'bg-[var(--accent)] text-[var(--accent-ink)] font-medium border border-white/20 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.34),0_10px_24px_-8px_var(--accent),0_2px_6px_rgba(0,0,0,0.22)] hover:bg-[var(--accent-hover)]',
+      'bg-[var(--accent)] text-[var(--accent-ink)] font-medium border border-black/10 hover:bg-[var(--accent-hover)]',
     secondary:
-      'surface-panel text-[var(--ink-1)] hover:brightness-110',
+      'surface-panel text-[var(--ink-1)] hover:brightness-105',
     subtle:
       'surface-card text-[var(--ink-2)] hover:text-[var(--ink-1)]',
     ghost:
       'bg-transparent text-[var(--ink-2)] hover:text-[var(--ink-1)] hover:bg-white/8',
     danger:
-      'bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/30 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] hover:brightness-110',
+      'bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/30 hover:brightness-110',
   };
 
   const sizeClasses: Record<ButtonSize, string> = {

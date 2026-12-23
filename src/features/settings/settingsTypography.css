@@ -1,8 +1,7 @@
-/* The application body and portals inherit this stack. Explicitly include tabular/meter text. */
-:root[data-ui-font] body {
-  font-family: var(--continue-ui-font);
-}
-
-:root[data-ui-font] :is(.font-sans, .font-serif, .font-mono, .kbd-cap, svg text) {
-  font-family: var(--continue-ui-font);
+/* 全局字体覆盖：作用于根文档、正文、所有子元素、表单控件、表盘数字与 SVG 文本 */
+:root[data-ui-font],
+:root[data-ui-font] body,
+:root[data-ui-font] body *,
+:root[data-ui-font] svg text {
+  font-family: var(--continue-ui-font) !important;
 }

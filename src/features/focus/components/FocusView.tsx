@@ -12,18 +12,15 @@ import {
   Watch,
   Wind,
 } from 'lucide-react';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { EffectiveNavLayout } from '@/app/AppShell';
-import { FOCUS_TAGS, SOUND_PRESETS } from '@/domain/constants/presets';
-import { calculateInsights } from '@/domain/engine/statsCalculator';
 import { getModePreset } from '@/domain/engine/timerEngine';
 import type { DockItemId } from '@/domain/models/focus';
 import { BreathingModal } from '@/features/focus/components/BreathingModal';
 import { ClockFaceRenderer } from '@/features/focus/components/clocks/ClockFaceRenderer';
 import { ClockStyleSheet } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { LayoutStudioSheet } from '@/features/focus/components/LayoutStudioSheet';
-import { ModeSelector } from '@/features/focus/components/ModeSelector';
-import { SessionSheet, SessionStatusLine } from '@/features/focus/components/SessionSetup';
+import { SessionSheet } from '@/features/focus/components/SessionSetup';
 import { SoundQuickSheet } from '@/features/focus/components/SoundQuickSheet';
 import { useTimerDisplay } from '@/features/focus/hooks/useTimerTicker';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
@@ -33,7 +30,6 @@ import { playChime } from '@/infrastructure/audio/chimePlayer';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { platform } from '@/platform';
 import type { DeviceFormFactor } from '@/platform/types';
-import { GlassCard } from '@/shared/components/GlassCard';
 import { MotionIcon, type IconMotionVariant } from '@/shared/components/MotionIcon';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { cn } from '@/shared/utils/cn';
@@ -128,11 +124,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const [primaryBurst, setPrimaryBurst] = useState(0);
 
   const snapshot = useFocusStore((state) => state.snapshot);
-  const sessions = useFocusStore((state) => state.sessions);
-  const activeTagId = useFocusStore((state) => state.activeTagId);
-  const intention = useFocusStore((state) => state.intention);
-  const setActiveTag = useFocusStore((state) => state.setActiveTag);
-  const setIntention = useFocusStore((state) => state.setIntention);
   const zenMode = useFocusStore((state) => state.zenMode);
   const setZenMode = useFocusStore((state) => state.setZenMode);
   const hudAwake = useFocusStore((state) => state.hudAwake);
@@ -152,14 +143,11 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const customDurations = useSettingsStore((state) => state.customDurations);
   const clockFace = useSettingsStore((state) => state.clockFace);
   const setClockFace = useSettingsStore((state) => state.setClockFace);
-  const focusStageLayout = useSettingsStore((state) => state.focusStageLayout);
-  const showStatusLine = useSettingsStore((state) => state.showStatusLine);
   const showQuickAdjust = useSettingsStore((state) => state.showQuickAdjust);
   const showFocusDock = useSettingsStore((state) => state.showFocusDock);
   const dockItems = useSettingsStore((state) => state.dockItems);
 
   const soundEnabled = useSoundStore((state) => state.enabled);
-  const activePresetId = useSoundStore((state) => state.activePresetId);
   const pushToast = useToastStore((state) => state.push);
 
   const { view, formattedTime, phaseLabel, activeLabel } = useTimerDisplay();
@@ -177,11 +165,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const supportsPiP = platform.getCapabilities().supportsDocumentPiP;
   const anySheetOpen =
     breathingOpen || clockPickerOpen || soundSheetOpen || sessionSheetOpen || layoutSheetOpen;
-
-  const summary = useMemo(
-    () => (focusStageLayout === 'split' ? calculateInsights(sessions, new Date(), FOCUS_TAGS) : null),
-    [focusStageLayout, sessions],
-  );
 
   // 自动隐藏定时器
   const hideTimerRef = useRef<number | null>(null);
@@ -233,7 +216,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   }, [isRunning, anySheetOpen, zenMode, setZenMode, scheduleAutoHide, setHudAwake]);
 
   const hudVisible = !isRunning ? !zenMode : hudAwake || anySheetOpen;
-  const statusDimmed = (isRunning && !hudVisible) || zenMode;
 
   const handlePrimaryAction = () => {
     setPrimaryBurst((n) => n + 1);
@@ -430,13 +412,13 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
         event.stopPropagation();
         handlePrimaryAction();
       }}
+      aria-label={isRunning ? '暂停' : isPaused ? '继续' : '开始专注'}
       title="开始 / 暂停 (Space)"
       className={cn(
-        'group inline-flex items-center justify-center gap-2 h-12 px-6 mx-1 rounded-full text-sm font-medium cursor-pointer select-none transition-all duration-200 ease-out active:scale-[0.93]',
-        isLandscapePhone ? 'min-w-[116px]' : 'min-w-[132px] sm:min-w-[154px]',
+        'group inline-flex items-center justify-center h-12 w-14 mx-1 rounded-full cursor-pointer select-none transition-all duration-200 ease-out active:scale-[0.93]',
         isRunning
           ? 'surface-panel text-[var(--ink-1)]'
-          : 'bg-[var(--accent)] text-[var(--accent-ink)] border border-white/22 hover:bg-[var(--accent-hover)] shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.34),0_10px_24px_-8px_var(--accent)]',
+          : 'bg-[var(--accent)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]',
       )}
     >
       <MotionIcon burstKey={primaryBurst} variant="pop">
@@ -446,9 +428,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
           <Play className="h-4 w-4 fill-current" />
         )}
       </MotionIcon>
-      <span>
-        {isRunning ? '暂停' : isPaused ? '继续' : snapshot.phase === 'focus' ? '开始专注' : '开始休息'}
-      </span>
     </button>
   );
 
@@ -506,15 +485,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
         {primaryButton}
         {isIdle ? idleRightNodes : activeRightGroup}
       </div>
-
-      <span
-        className={cn(
-          'absolute inset-0 flex items-center justify-center text-[11px] tracking-[0.2em] text-[var(--ink-3)] pointer-events-none transition-opacity duration-700',
-          isRunning && !hudVisible && !zenMode ? 'opacity-45 delay-500' : 'opacity-0',
-        )}
-      >
-        {isDesktop ? '移动鼠标唤醒控制' : '轻触屏幕唤醒控制'}
-      </span>
     </div>
   ) : (
     // 当用户手动隐藏了底部胶囊 Dock 时，保留主控轻触胶囊与右上定制入口，永不死锁
@@ -534,14 +504,7 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
     </div>
   );
 
-  const statusLine = showStatusLine ? (
-    <SessionStatusLine
-      mode={snapshot.mode}
-      phase={snapshot.phase}
-      dimmed={statusDimmed}
-      onOpen={() => setSessionSheetOpen(true)}
-    />
-  ) : null;
+  const statusLine = null;
 
   const clock = (compact: boolean) => (
     <ClockFaceRenderer
@@ -639,134 +602,7 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
 
   const padding = resolveStagePadding(formFactor, effectiveNav);
 
-  // 2. 用户自选「分栏仪表盘（Split Dashboard）」高自由度模式
-  if (focusStageLayout === 'split') {
-    return (
-      <div
-        {...interactionHandlers}
-        className="flex h-full min-h-full w-full items-center justify-center px-4 sm:px-8 calm-scroll"
-        style={{ paddingTop: padding.top, paddingBottom: padding.bottom }}
-      >
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center py-3">
-          {/* 左区：大表盘与悬浮 Dock */}
-          <div className="lg:col-span-7 flex flex-col items-center justify-center gap-5">
-            {statusLine}
-            <div className="relative flex items-center justify-center w-full py-2">
-              {rippleNonce > 0 && (
-                <span
-                  key={rippleNonce}
-                  className="start-ripple pointer-events-none absolute w-[300px] h-[300px] sm:w-[380px] sm:h-[380px] rounded-full border border-[var(--accent)]/55"
-                />
-              )}
-              {clock(false)}
-            </div>
-            {dock}
-          </div>
-
-          {/* 右区：iOS 液态玻璃工作台卡片（专注运行时柔和隐去） */}
-          <div
-            className={cn(
-              'lg:col-span-5 space-y-3.5 transition-all duration-500 ease-out',
-              hudVisible
-                ? 'opacity-100 translate-y-0'
-                : 'opacity-0 translate-y-3 pointer-events-none',
-            )}
-          >
-            <GlassCard className="p-4 space-y-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
-                  节奏与意图
-                </span>
-                <button
-                  type="button"
-                  onClick={() => openSheet(setLayoutSheetOpen)}
-                  className="inline-flex items-center gap-1 text-[11px] text-[var(--accent)] hover:underline cursor-pointer"
-                >
-                  <LayoutGrid className="h-3 w-3" />
-                  定制布局
-                </button>
-              </div>
-              <div className="flex justify-center">
-                <ModeSelector
-                  mode={snapshot.mode}
-                  phase={snapshot.phase}
-                  disabled={!isIdle}
-                  onSelectMode={selectMode}
-                  onSelectPhase={selectPhase}
-                />
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {FOCUS_TAGS.map((tag) => {
-                  const selected = tag.id === activeTagId;
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      onClick={() => {
-                        triggerTactile('detent');
-                        setActiveTag(tag.id);
-                      }}
-                      className={cn(
-                        'h-7 px-2.5 rounded-full text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-92',
-                        selected
-                          ? 'surface-panel text-[var(--ink-1)] font-medium'
-                          : 'text-[var(--ink-3)] hover:text-[var(--ink-1)]',
-                      )}
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: tag.color }} />
-                      {tag.name}
-                    </button>
-                  );
-                })}
-              </div>
-              <input
-                type="text"
-                value={intention}
-                onChange={(e) => setIntention(e.target.value)}
-                placeholder="写下本轮一句话意图..."
-                maxLength={48}
-                className="w-full h-9 rounded-full surface-well px-3.5 text-xs placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] outline-none"
-              />
-            </GlassCard>
-
-            <GlassCard className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
-                  沉浸场景速切
-                </span>
-                {summary && (
-                  <span className="text-[11px] text-[var(--ink-2)] tabular-nums">
-                    今日 {summary.todayMinutes}m · {summary.todaySessions} 轮
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={soundSheetOpen}
-                aria-controls={soundSheetOpen ? soundSheetId : undefined}
-                onKeyDown={(event) => {
-                  if (event.key === ' ' || event.key === 'Enter') event.stopPropagation();
-                }}
-                onClick={(event) => openSoundSheet(event.currentTarget)}
-                className="surface-panel w-full min-h-11 rounded-xl px-3 flex items-center gap-2 text-xs cursor-pointer"
-              >
-                <AudioLines className="h-4 w-4" aria-hidden="true" />
-                <span>打开声景轮盘</span>
-                <span className="ml-auto text-[var(--ink-2)] truncate">
-                  {SOUND_PRESETS.find((preset) => preset.id === activePresetId)?.name ?? '自定义声景'}
-                </span>
-              </button>
-            </GlassCard>
-          </div>
-        </div>
-
-        {sheets}
-      </div>
-    );
-  }
-
-  // 3. 默认「居中极简（Minimal Centered）」三段式舞台
+  // 2. 专注主舞台（无论极简、默认或分栏设定，专注主页均严格不显示任何文字，仅保留时间与图标控制）
   return (
     <div {...interactionHandlers} className="flex h-full min-h-full w-full justify-center">
       <div

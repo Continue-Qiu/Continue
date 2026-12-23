@@ -20,6 +20,7 @@ function hexToRgba(hex: string, alpha: number): string {
 export function AppProviders({ children }: { children: ReactNode }) {
   const theme = useSettingsStore((state) => state.theme);
   const fontFamily = useSettingsStore((state) => state.fontFamily);
+  const surfaceStyle = useSettingsStore((state) => state.surfaceStyle);
   const glassOpacity = useSettingsStore((state) => state.glassOpacity);
   const glassBlur = useSettingsStore((state) => state.glassBlur);
   const accentPreset = useSettingsStore((state) => state.accentPreset);
@@ -27,9 +28,19 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    root.setAttribute('data-surface', surfaceStyle);
+  }, [surfaceStyle]);
+
+  useEffect(() => {
+    const root = document.documentElement;
     root.toggleAttribute('data-ui-font', fontFamily !== 'default');
     root.style.setProperty('--continue-ui-font', UI_FONTS[fontFamily].stack);
   }, [fontFamily]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-surface', surfaceStyle);
+  }, [surfaceStyle]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -44,10 +55,20 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
+    root.setAttribute('data-surface', surfaceStyle);
+  }, [surfaceStyle]);
+
+  useEffect(() => {
+    const root = document.documentElement;
     root.style.setProperty('--glass-opacity', String(glassOpacity));
     root.style.setProperty('--glass-blur', `${glassBlur}px`);
     root.style.setProperty('--clock-scale', String(clockScale));
   }, [glassOpacity, glassBlur, clockScale]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-surface', surfaceStyle);
+  }, [surfaceStyle]);
 
   useEffect(() => {
     const root = document.documentElement;

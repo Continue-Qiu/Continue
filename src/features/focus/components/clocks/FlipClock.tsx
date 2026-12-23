@@ -2,16 +2,13 @@ import { useEffect, useRef, useState, type WheelEvent as ReactWheelEvent } from 
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
-import { formatClockTime } from '@/shared/utils/time';
 
 function FlipSegment({
   value,
   compact,
-  label,
 }: {
   value: string;
   compact: boolean;
-  label: string;
 }) {
   const prevRef = useRef(value);
   const [anim, setAnim] = useState<{ prev: string; curr: string; nonce: number } | null>(null);
@@ -88,7 +85,6 @@ function FlipSegment({
           className="absolute -right-[2px] top-1/2 -translate-y-1/2 h-3.5 w-1 rounded-full bg-[var(--surface-3)] z-30"
         />
       </div>
-      <span className="text-[10px] tracking-[0.16em] uppercase text-[var(--ink-3)]">{label}</span>
     </div>
   );
 }
@@ -99,10 +95,8 @@ function FlipSegment({
 export function FlipClock({
   formattedTime,
   phase,
-  phaseLabel,
   status,
   progress,
-  remainingMs,
   isStopwatch,
   cycleCount,
   cyclesTotal,
@@ -114,8 +108,6 @@ export function FlipClock({
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
   const parts = formattedTime.split(':');
-  const finishClockText =
-    !isStopwatch && remainingMs > 0 ? formatClockTime(Date.now() + remainingMs) : null;
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!canWheel || !onAdjust) return;
@@ -131,39 +123,24 @@ export function FlipClock({
         compact ? 'py-1' : 'min-h-[260px] sm:min-h-[312px] py-2',
       )}
     >
-      <div className="flex items-center gap-1.5 mb-4">
-        {isRunning && (
-          <span
-            className="h-1.5 w-1.5 rounded-full animate-pulse"
-            style={{ backgroundColor: accentColor }}
-          />
-        )}
-        <span
-          className="text-[10px] sm:text-[11px] font-medium tracking-[0.18em] uppercase"
-          style={{ color: isRunning ? accentColor : 'var(--ink-3)' }}
-        >
-          {phaseLabel}
-        </span>
-      </div>
-
       <div className="flex items-start justify-center gap-2.5 sm:gap-3.5">
         {parts.length === 3 ? (
           <>
-            <FlipSegment value={parts[0]} compact label="HR" />
+            <FlipSegment value={parts[0]} compact />
             <div className={cn('h-[clamp(96px,28dvh,130px)] flex flex-col justify-center gap-2.5')}>
               <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
               <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
             </div>
-            <FlipSegment value={parts[1]} compact label="MIN" />
+            <FlipSegment value={parts[1]} compact />
             <div className={cn('h-[clamp(96px,28dvh,130px)] flex flex-col justify-center gap-2.5')}>
               <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
               <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
             </div>
-            <FlipSegment value={parts[2]} compact label="SEC" />
+            <FlipSegment value={parts[2]} compact />
           </>
         ) : (
           <>
-            <FlipSegment value={parts[0] ?? '00'} compact={compact} label="MIN" />
+            <FlipSegment value={parts[0] ?? '00'} compact={compact} />
             <div
               className={cn(
                 'flex flex-col justify-center gap-3',
@@ -185,12 +162,12 @@ export function FlipClock({
                 style={{ backgroundColor: isRunning ? accentColor : 'var(--ink-3)' }}
               />
             </div>
-            <FlipSegment value={parts[1] ?? '00'} compact={compact} label="SEC" />
+            <FlipSegment value={parts[1] ?? '00'} compact={compact} />
           </>
         )}
       </div>
 
-      {/* 底部极细进度槽与预计结束 */}
+      {/* 底部极细进度槽与周期点 */}
       <div className={cn('w-full max-w-[300px] sm:max-w-[340px] space-y-2.5', compact ? 'mt-3' : 'mt-6')}>
         <div className="h-[3px] w-full rounded-full bg-[var(--surface-3)] overflow-hidden">
           <div
@@ -201,28 +178,19 @@ export function FlipClock({
             }}
           />
         </div>
-        <div className="flex items-center justify-between text-[11px] text-[var(--ink-3)] tabular-nums">
-          <span>
-            {isStopwatch
-              ? '正计时'
-              : finishClockText
-                ? `预计 ${finishClockText} 结束`
-                : '即将结束'}
-          </span>
-          {!isStopwatch && (
-            <div className="flex items-center gap-1.5">
-              {Array.from({ length: cyclesTotal }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
-                  }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+        {!isStopwatch && (
+          <div className="flex items-center justify-center gap-1.5">
+            {Array.from({ length: cyclesTotal }).map((_, idx) => (
+              <span
+                key={idx}
+                className="h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
+                }}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

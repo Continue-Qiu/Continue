@@ -3,7 +3,6 @@ import { DOT_MATRIX_GLYPHS } from '@/features/focus/components/clocks/dotMatrixF
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
-import { formatClockTime } from '@/shared/utils/time';
 
 const ROWS = 7;
 const STEP = 9;
@@ -16,14 +15,10 @@ const BAR_SEGMENTS = 24;
  */
 export function DotMatrixClock({
   formattedTime,
-  remainingMs,
   progress,
   phase,
-  phaseLabel,
   status,
   isStopwatch,
-  cycleCount,
-  cyclesTotal,
   compact = false,
   onAdjust,
 }: ClockFaceProps) {
@@ -31,8 +26,6 @@ export function DotMatrixClock({
   const isRunning = status === 'running';
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
-  const finishClockText =
-    !isStopwatch && remainingMs > 0 ? formatClockTime(Date.now() + remainingMs) : null;
 
   // 计算整串字符点阵坐标
   const chars = formattedTime.split('');
@@ -82,19 +75,7 @@ export function DotMatrixClock({
           compact ? 'p-3.5' : 'p-5 sm:p-6',
         )}
       >
-        {/* 顶栏仪表铭牌 */}
-        <div className="flex items-center justify-between text-[10px] font-mono tracking-[0.14em] uppercase text-[var(--ink-3)] mb-3.5">
-          <span className="inline-flex items-center gap-1.5" style={{ color: isRunning ? accentColor : 'var(--ink-3)' }}>
-            <span
-              className={cn('h-1.5 w-1.5 rounded-full', isRunning && 'animate-pulse')}
-              style={{ backgroundColor: isRunning ? accentColor : 'var(--hairline-strong)' }}
-            />
-            {phaseLabel}
-          </span>
-          <span>MATRIX · 5×7</span>
-        </div>
-
-        {/* 点阵显示屏 */}
+        {/* 点阵显示屏（仅保留时间点阵与分段进度条） */}
         <div className={cn('rounded-xl surface-well', compact ? 'px-4 py-4' : 'px-5 py-6 sm:px-6 sm:py-7')}>
           <svg
             viewBox={`0 0 ${vbWidth} ${vbHeight}`}
@@ -136,22 +117,6 @@ export function DotMatrixClock({
               }}
             />
           ))}
-        </div>
-
-        {/* 底部读数栏 */}
-        <div className="flex items-center justify-between text-[11px] font-mono text-[var(--ink-3)] mt-3 tabular-nums">
-          <span>
-            {isStopwatch
-              ? 'FLOW'
-              : finishClockText
-                ? `END ${finishClockText}`
-                : 'END --:--'}
-          </span>
-          {!isStopwatch && (
-            <span>
-              CYCLE {Math.min(cycleCount + 1, cyclesTotal)}/{cyclesTotal}
-            </span>
-          )}
         </div>
       </div>
     </div>

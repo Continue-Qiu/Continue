@@ -7,7 +7,6 @@ import {
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
-import { formatClockTime } from '@/shared/utils/time';
 
 const SIZE = 340;
 const CENTER = SIZE / 2;
@@ -20,10 +19,8 @@ const DIAL_R = 122;
 export function ChronographClock({
   formattedTime,
   phase,
-  phaseLabel,
   status,
   progress,
-  remainingMs,
   durationMs,
   isStopwatch,
   cycleCount,
@@ -46,8 +43,6 @@ export function ChronographClock({
   const currentMinutes = Math.max(1, Math.round(durationMs / 60_000));
 
   const timeParts = formattedTime.split(':');
-  const finishClockText =
-    !isStopwatch && remainingMs > 0 ? formatClockTime(Date.now() + remainingMs) : null;
 
   const updateMinutesFromPointer = (clientX: number, clientY: number) => {
     if (!dialRef.current || !onSetMinutes) return;
@@ -185,21 +180,6 @@ export function ChronographClock({
       </svg>
 
       <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-[14%] text-center pointer-events-none">
-        <div className={cn('flex items-center gap-1.5', compact ? 'mb-1.5' : 'mb-2.5')}>
-          {isRunning && (
-            <span
-              className="h-1.5 w-1.5 rounded-full animate-pulse"
-              style={{ backgroundColor: accentColor }}
-            />
-          )}
-          <span
-            className="text-[10px] sm:text-[11px] font-medium tracking-[0.16em] uppercase"
-            style={{ color: isRunning ? accentColor : 'var(--ink-3)' }}
-          >
-            {dragging ? '调整时长' : phaseLabel}
-          </span>
-        </div>
-
         <div
           className={cn(
             'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] flex items-baseline',
@@ -225,24 +205,9 @@ export function ChronographClock({
           ))}
         </div>
 
-        <div
-          className={cn(
-            'text-[10px] sm:text-[11px] text-[var(--ink-3)] tabular-nums h-4',
-            compact ? 'mt-1.5' : 'mt-3',
-          )}
-        >
-          {isStopwatch
-            ? isRunning
-              ? '心流正计时进行中'
-              : '不设上限 · 手动结算'
-            : finishClockText
-              ? `预计 ${finishClockText} 结束`
-              : '即将结束'}
-        </div>
-
         {!isStopwatch && (
           <div
-            className={cn('flex items-center gap-1.5', compact ? 'mt-2' : 'mt-3.5')}
+            className={cn('flex items-center gap-1.5', compact ? 'mt-2.5' : 'mt-4')}
             aria-label={`周期 ${cycleCount}/${cyclesTotal}`}
           >
             {Array.from({ length: cyclesTotal }).map((_, index) => (

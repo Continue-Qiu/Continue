@@ -486,10 +486,7 @@ export function AppShell() {
           paddingRight: 'var(--safe-right)',
         }}
       >
-        <div
-          key={activeTab}
-          className={cn('view-enter', activeTab === 'focus' ? 'h-full' : 'min-h-full')}
-        >
+        <div className={activeTab === 'focus' ? 'h-full' : 'min-h-full'}>
           {activeTab === 'focus' && (
             <FocusView formFactor={profile.formFactor} effectiveNav={effectiveNav} />
           )}
@@ -506,16 +503,19 @@ export function AppShell() {
           inert={navFadedOut ? true : undefined}
           style={{
             bottom: 'calc(12px + var(--safe-bottom))',
+            transform: navFadedOut
+              ? 'translate3d(-50%, 20px, 0) scale(0.96)'
+              : 'translate3d(-50%, 0, 0) scale(1)',
             transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
           }}
           className={cn(
-            'fixed left-1/2 -translate-x-1/2 z-30 rounded-full p-[5px] ios-glass-nav select-none transition-all duration-500',
+            'fixed left-1/2 z-30 rounded-full p-[5px] ios-glass-nav select-none transition-[opacity,transform] duration-300',
             isTabletPortrait || profile.formFactor === 'desktop'
               ? 'w-[min(calc(100vw-48px),412px)]'
               : 'w-[min(calc(100vw-28px),366px)]',
             navFadedOut
-              ? 'opacity-0 translate-y-5 scale-[0.96] pointer-events-none'
-              : 'opacity-100 translate-y-0 scale-100',
+              ? 'opacity-0 pointer-events-none'
+              : 'opacity-100',
           )}
         >
           <div className="relative grid grid-cols-4 items-center">
@@ -538,7 +538,7 @@ export function AppShell() {
                   type="button"
                   onClick={() => handleSelectTab(item.id)}
                   className={cn(
-                    'group relative z-10 flex flex-col items-center justify-center gap-[2px] h-[50px] rounded-full cursor-pointer transition-all duration-200 active:scale-[0.9]',
+                    'group relative z-10 flex flex-col items-center justify-center gap-[2px] h-[50px] rounded-full cursor-pointer transition-colors duration-150 active:scale-[0.94]',
                     active
                       ? 'text-[var(--ink-1)]'
                       : 'text-[var(--ink-2)]/75 hover:text-[var(--ink-1)]',
@@ -547,14 +547,8 @@ export function AppShell() {
                   <MotionIcon
                     burstKey={tabBursts[item.id]}
                     variant={item.motion}
-                    showHalo={active}
                   >
-                    <div
-                      className={cn(
-                        'relative transition-transform duration-250',
-                        active ? 'scale-[1.06]' : 'scale-100',
-                      )}
-                    >
+                    <div className="relative">
                       <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.15 : 1.65} />
                       {item.id === 'sound' && soundEnabled && (
                         <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />

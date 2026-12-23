@@ -7,7 +7,6 @@ import {
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
-import { formatClockTime } from '@/shared/utils/time';
 
 const SIZE = 340;
 const CX = SIZE / 2;
@@ -36,7 +35,6 @@ export function BauhausAnalogClock({
   remainingMs,
   durationMs,
   phase,
-  phaseLabel,
   status,
   isStopwatch,
   cycleCount,
@@ -50,7 +48,6 @@ export function BauhausAnalogClock({
   const [dragging, setDragging] = useState(false);
 
   const isBreak = phase !== 'focus';
-  const isRunning = status === 'running';
   const canDial = status === 'idle' && !isStopwatch && Boolean(onSetMinutes);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
 
@@ -59,7 +56,6 @@ export function BauhausAnalogClock({
     ? Math.floor(displayMs / 1000)
     : Math.max(0, Math.ceil(displayMs / 1000));
   const secInMin = displaySec % 60;
-  const minFraction = Math.min(1, (displayMs / 60_000 % 60 || (displayMs >= 3_600_000 ? 60 : 0)) / 60);
 
   // 扇形比例：倒计时/空闲以 60 分钟为完整圆盘显示剩余空间感
   const sectorFraction = isStopwatch
@@ -70,8 +66,6 @@ export function BauhausAnalogClock({
 
   const minuteAngle = sectorFraction * 360;
   const secondAngle = (secInMin / 60) * 360;
-  const finishClockText =
-    !isStopwatch && remainingMs > 0 ? formatClockTime(Date.now() + remainingMs) : null;
 
   const updateMinutesFromPointer = (clientX: number, clientY: number) => {
     if (!dialRef.current || !onSetMinutes) return;
@@ -166,23 +160,10 @@ export function BauhausAnalogClock({
           );
         })}
 
-        {/* 顶部 12 点状态微字与数字刻标 */}
+        {/* 6 点钟微型等宽读数视窗（仅保留时间数字） */}
         <text
           x={CX}
-          y={104}
-          textAnchor="middle"
-          fill={isRunning ? accentColor : 'var(--ink-3)'}
-          fontSize="10"
-          fontWeight="500"
-          letterSpacing="1.6"
-        >
-          {dragging ? '调整时长' : phaseLabel}
-        </text>
-
-        {/* 6 点钟微型等宽读数视窗 */}
-        <text
-          x={CX}
-          y={246}
+          y={250}
           textAnchor="middle"
           fill="var(--ink-1)"
           fontSize="22"
@@ -190,20 +171,6 @@ export function BauhausAnalogClock({
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >
           {formattedTime}
-        </text>
-        <text
-          x={CX}
-          y={264}
-          textAnchor="middle"
-          fill="var(--ink-3)"
-          fontSize="10"
-          style={{ fontVariantNumeric: 'tabular-nums' }}
-        >
-          {isStopwatch
-            ? `${Math.floor(minFraction * 60)}m`
-            : finishClockText
-              ? `→ ${finishClockText}`
-              : '即将结束'}
         </text>
 
         {/* 主分针（指向当前剩余分钟） */}

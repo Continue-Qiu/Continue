@@ -2,17 +2,14 @@ import type { WheelEvent as ReactWheelEvent } from 'react';
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
-import { formatClockTime } from '@/shared/utils/time';
 
 /**
  * 极简巨幕排版钟（Swiss Editorial Typography）
  */
 export function EditorialClock({
   formattedTime,
-  remainingMs,
   progress,
   phase,
-  phaseLabel,
   status,
   isStopwatch,
   cycleCount,
@@ -26,8 +23,6 @@ export function EditorialClock({
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
   const clampedPct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
   const timeParts = formattedTime.split(':');
-  const finishClockText =
-    !isStopwatch && remainingMs > 0 ? formatClockTime(Date.now() + remainingMs) : null;
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!canWheel || !onAdjust) return;
@@ -43,21 +38,6 @@ export function EditorialClock({
         compact ? 'py-2' : 'min-h-[260px] sm:min-h-[320px] py-4',
       )}
     >
-      <div className="flex items-center gap-2 mb-3 sm:mb-4">
-        {isRunning && (
-          <span
-            className="h-1.5 w-1.5 rounded-full animate-pulse"
-            style={{ backgroundColor: accentColor }}
-          />
-        )}
-        <span
-          className="text-[11px] font-medium tracking-[0.22em] uppercase"
-          style={{ color: isRunning ? accentColor : 'var(--ink-3)' }}
-        >
-          {phaseLabel}
-        </span>
-      </div>
-
       {/* 超大极细瑞士等宽字标 */}
       <div
         className={cn(
@@ -103,31 +83,19 @@ export function EditorialClock({
           />
         </div>
 
-        <div className="flex items-center justify-between text-[11px] text-[var(--ink-3)] tabular-nums">
-          <span>
-            {isStopwatch
-              ? '正计时进行中'
-              : finishClockText
-                ? `预计 ${finishClockText} 结束`
-                : '即将结束'}
-          </span>
-          <div className="flex items-center gap-3">
-            {!isStopwatch && (
-              <span className="inline-flex items-center gap-1">
-                {Array.from({ length: cyclesTotal }).map((_, idx) => (
-                  <span
-                    key={idx}
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{
-                      backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
-                    }}
-                  />
-                ))}
-              </span>
-            )}
-            <span>{isStopwatch ? '∞' : `${clampedPct}%`}</span>
+        {!isStopwatch && (
+          <div className="flex items-center justify-center gap-1.5">
+            {Array.from({ length: cyclesTotal }).map((_, idx) => (
+              <span
+                key={idx}
+                className="h-1.5 w-1.5 rounded-full"
+                style={{
+                  backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
+                }}
+              />
+            ))}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

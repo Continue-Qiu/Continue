@@ -481,9 +481,37 @@
 }
 
 /* ============================================================
- * 全局 iOS 26 液态玻璃材质系统（实时响应 --glass-opacity 与 --glass-blur）
+ * 全局材质系统：默认（标准哑光） vs 液态玻璃（[data-surface="glass"]）
  * ============================================================ */
 .surface-card {
+  background-color: var(--surface-1);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-card);
+}
+
+.surface-card-strong {
+  background-color: var(--surface-2);
+}
+
+.surface-panel {
+  background-color: var(--surface-2);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-control);
+}
+
+.surface-well {
+  background-color: var(--surface-well);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-well);
+}
+
+.surface-bar {
+  background-color: var(--surface-bar);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+[data-surface="glass"] .surface-card {
   background:
     linear-gradient(
       165deg,
@@ -502,7 +530,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur, 32px)) saturate(185%) brightness(1.04);
 }
 
-.surface-card-strong {
+[data-surface="glass"] .surface-card-strong {
   background:
     linear-gradient(
       165deg,
@@ -517,7 +545,7 @@
     );
 }
 
-[data-theme='paper'] .surface-card {
+[data-surface="glass"][data-theme='paper'] .surface-card {
   background:
     linear-gradient(
       165deg,
@@ -536,7 +564,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur, 32px)) saturate(180%) brightness(1.02);
 }
 
-.surface-panel {
+[data-surface="glass"] .surface-panel {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.05) 100%),
     color-mix(in oklab, var(--surface-0) calc(var(--glass-opacity, 0.44) * 85%), transparent);
@@ -548,7 +576,7 @@
   -webkit-backdrop-filter: blur(calc(var(--glass-blur, 32px) * 0.8)) saturate(180%);
 }
 
-[data-theme='paper'] .surface-panel {
+[data-surface="glass"][data-theme='paper'] .surface-panel {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(246, 242, 234, 0.68) 100%);
   border: 1px solid rgba(255, 255, 255, 0.9);
@@ -558,7 +586,7 @@
     0 4px 12px -4px rgba(42, 35, 24, 0.12);
 }
 
-.surface-well {
+[data-surface="glass"] .surface-well {
   background: rgba(6, 7, 10, 0.32);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
@@ -568,7 +596,7 @@
   -webkit-backdrop-filter: blur(18px) saturate(155%);
 }
 
-[data-theme='paper'] .surface-well {
+[data-surface="glass"][data-theme='paper'] .surface-well {
   background: rgba(226, 220, 208, 0.44);
   border: 1px solid rgba(28, 27, 24, 0.07);
   box-shadow:
@@ -576,7 +604,7 @@
     0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
-.surface-bar {
+[data-surface="glass"] .surface-bar {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%),
     color-mix(in oklab, var(--surface-0) calc(var(--glass-opacity, 0.44) * 105%), transparent);
@@ -584,7 +612,7 @@
   -webkit-backdrop-filter: blur(var(--glass-blur, 32px)) saturate(185%);
 }
 
-[data-theme='paper'] .surface-bar {
+[data-surface="glass"][data-theme='paper'] .surface-bar {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(244, 240, 232, 0.62) 100%);
 }
@@ -951,8 +979,20 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   );
 }
 
-/* 弹窗液态磨砂浮层（高折射模糊 + 双层高光边，既透出流光又不干扰文字阅读） */
+/* 弹窗浮层：默认标准哑光 / 液态玻璃 */
 .sheet-surface {
+  background-color: color-mix(in oklab, var(--surface-0) 94%, var(--ink-1) 6%);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.56);
+}
+
+[data-theme='paper'] .sheet-surface {
+  background-color: #fcfbf8;
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 20px 48px -12px rgba(28, 27, 24, 0.18);
+}
+
+[data-surface="glass"] .sheet-surface {
   background:
     linear-gradient(
       165deg,
@@ -973,7 +1013,7 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   -webkit-backdrop-filter: blur(calc(var(--glass-blur, 32px) + 10px)) saturate(190%);
 }
 
-[data-theme='paper'] .sheet-surface {
+[data-surface="glass"][data-theme='paper'] .sheet-surface {
   background:
     linear-gradient(165deg, rgba(255, 255, 255, 0.86) 0%, rgba(246, 242, 234, 0.78) 100%);
   border: 1px solid rgba(255, 255, 255, 0.94);
@@ -984,9 +1024,21 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 }
 
 /* ============================================================
- * 专注主界面：液态玻璃悬浮胶囊 Dock
+ * 专注主界面：底部悬浮胶囊 Dock（默认克制实体 / 液态玻璃）
  * ============================================================ */
 .focus-dock {
+  background-color: color-mix(in oklab, var(--surface-0) 90%, var(--ink-1) 5%);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.44);
+}
+
+[data-theme='paper'] .focus-dock {
+  background-color: rgba(252, 251, 248, 0.94);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 12px 28px -10px rgba(28, 27, 24, 0.14);
+}
+
+[data-surface="glass"] .focus-dock {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%),
     color-mix(in oklab, var(--surface-0) calc(var(--glass-opacity, 0.44) * 108%), transparent);
@@ -1000,7 +1052,7 @@ input[type="range"].tactile-fader::-moz-range-thumb {
     0 4px 12px rgba(0, 0, 0, 0.22);
 }
 
-[data-theme='paper'] .focus-dock {
+[data-surface="glass"][data-theme='paper'] .focus-dock {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(245, 241, 234, 0.66) 100%);
   border: 1px solid rgba(255, 255, 255, 0.88);
@@ -1060,9 +1112,34 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 }
 
 /* ============================================================
- * iOS 液态玻璃态全局悬浮导航胶囊（底栏 / 左栏 / 顶岛通用）
+ * 全局悬浮导航胶囊（默认标准哑光 / 液态玻璃）— 隔离合成层防闪烁
  * ============================================================ */
 .ios-glass-nav {
+  isolation: isolate;
+  background-color: color-mix(in oklab, var(--surface-0) 92%, var(--ink-1) 5%);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='paper'] .ios-glass-nav {
+  background-color: rgba(252, 251, 248, 0.95);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 12px 28px -10px rgba(28, 27, 24, 0.14);
+}
+
+.ios-glass-pill {
+  background-color: var(--surface-3);
+  border: 1px solid var(--hairline-strong);
+  will-change: transform;
+}
+
+[data-theme='paper'] .ios-glass-pill {
+  background-color: #ffffff;
+  border: 1px solid rgba(28, 27, 24, 0.08);
+  box-shadow: 0 2px 6px rgba(28, 27, 24, 0.07);
+}
+
+[data-surface="glass"] .ios-glass-nav {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.03) 100%),
     color-mix(in oklab, var(--surface-0) calc(var(--glass-opacity, 0.44) * 108%), transparent);
@@ -1076,7 +1153,7 @@ input[type="range"].tactile-fader::-moz-range-thumb {
     0 4px 14px rgba(0, 0, 0, 0.26);
 }
 
-[data-theme='paper'] .ios-glass-nav {
+[data-surface="glass"][data-theme='paper'] .ios-glass-nav {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(246, 242, 235, 0.65) 100%);
   border: 1px solid rgba(255, 255, 255, 0.88);
@@ -1089,8 +1166,7 @@ input[type="range"].tactile-fader::-moz-range-thumb {
     0 4px 12px rgba(42, 35, 24, 0.08);
 }
 
-/* 胶囊内部弹簧滑动液态玻璃选中块 */
-.ios-glass-pill {
+[data-surface="glass"] .ios-glass-pill {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.2) 0%,
@@ -1102,7 +1178,7 @@ input[type="range"].tactile-fader::-moz-range-thumb {
     0 3px 10px rgba(0, 0, 0, 0.24);
 }
 
-[data-theme='paper'] .ios-glass-pill {
+[data-surface="glass"][data-theme='paper'] .ios-glass-pill {
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.96) 0%,

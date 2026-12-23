@@ -15,6 +15,7 @@ import type {
   FocusStageLayout,
   NavPosition,
   SoundProfileId,
+  SurfaceStyleId,
   ThemeId,
 } from '@/domain/models/focus';
 import { sanitizeFontFamily, type ExperiencePresetId, type FontFamilyId } from '@/features/settings/preferences';
@@ -25,6 +26,7 @@ export type AccentChoice = 'theme' | AccentPresetId;
 export type GlassMaterialPreset = 'crystal' | 'balanced' | 'frosted';
 
 interface ExperienceLayout {
+  surfaceStyle: SurfaceStyleId;
   navPosition: NavPosition;
   focusStageLayout: FocusStageLayout;
   clockScale: number;
@@ -98,6 +100,7 @@ export interface SettingsState extends PersistedSettings {
   setAmbientBackdrop: (mode: AmbientBackdropMode) => void;
   setAmbientStyle: (style: AmbientStyleId) => void;
   setSoundProfile: (profile: SoundProfileId) => void;
+  setSurfaceStyle: (style: SurfaceStyleId) => void;
   setNavPosition: (pos: NavPosition) => void;
   setFocusStageLayout: (layout: FocusStageLayout) => void;
   setClockScale: (scale: number) => void;
@@ -125,6 +128,7 @@ export interface SettingsState extends PersistedSettings {
 }
 
 export const DEFAULT_LAYOUT_SETTINGS: ExperienceLayout = {
+  surfaceStyle: 'default',
   navPosition: 'auto',
   focusStageLayout: 'minimal',
   clockScale: 1,
@@ -154,6 +158,8 @@ const STANDBY_LAYOUT_SETTINGS: ExperienceLayout = {
 function sanitizeLayout(input: Partial<ExperienceLayout>, fallback: ExperienceLayout): ExperienceLayout {
   const validNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
   return {
+    surfaceStyle: input.surfaceStyle === 'default' || input.surfaceStyle === 'glass'
+      ? input.surfaceStyle : fallback.surfaceStyle,
     navPosition: input.navPosition === 'auto' || input.navPosition === 'bottom' ||
       input.navPosition === 'left' || input.navPosition === 'top' ? input.navPosition : fallback.navPosition,
     focusStageLayout: input.focusStageLayout === 'minimal' || input.focusStageLayout === 'split'
@@ -261,6 +267,7 @@ export function extractPersistedSettings(state: PersistedSettings): PersistedSet
     fontFamily: state.fontFamily,
     experiencePreset: state.experiencePreset,
     customExperienceLayout: state.customExperienceLayout,
+    surfaceStyle: state.surfaceStyle,
     navPosition: state.navPosition,
     focusStageLayout: state.focusStageLayout,
     clockScale: state.clockScale,
@@ -362,6 +369,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
   setSoundProfile: (soundProfile) => {
     set({ soundProfile });
+    persistSettings(get());
+  },
+  setSurfaceStyle: (surfaceStyle) => {
+    set((state) => customizeLayout(state, { surfaceStyle }));
     persistSettings(get());
   },
   setNavPosition: (navPosition) => {

@@ -2,17 +2,14 @@ import type { WheelEvent as ReactWheelEvent } from 'react';
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
-import { formatClockTime } from '@/shared/utils/time';
 
 /**
  * 刻度容器钟（立式玻璃槽 + 液位余量指示）
  */
 export function VesselClock({
   formattedTime,
-  remainingMs,
   progress,
   phase,
-  phaseLabel,
   status,
   isStopwatch,
   cycleCount,
@@ -33,8 +30,6 @@ export function VesselClock({
       : Math.max(0, Math.round((1 - progress) * 100));
 
   const timeParts = formattedTime.split(':');
-  const finishClockText =
-    !isStopwatch && remainingMs > 0 ? formatClockTime(Date.now() + remainingMs) : null;
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!canWheel || !onAdjust) return;
@@ -102,22 +97,9 @@ export function VesselClock({
             })}
           </svg>
 
-          {/* 居中信息读数 */}
+          {/* 居中时间读数（零多余文字） */}
           <div className="relative z-10 h-full flex flex-col items-center justify-between py-6 px-5 text-center">
-            <div className="flex items-center gap-1.5">
-              {isRunning && (
-                <span
-                  className="h-1.5 w-1.5 rounded-full animate-pulse"
-                  style={{ backgroundColor: accentColor }}
-                />
-              )}
-              <span
-                className="text-[10px] font-medium tracking-[0.18em] uppercase"
-                style={{ color: isRunning ? accentColor : 'var(--ink-3)' }}
-              >
-                {phaseLabel}
-              </span>
-            </div>
+            <span className="h-1.5" />
 
             <div className="flex flex-col items-center">
               <div
@@ -142,13 +124,6 @@ export function VesselClock({
                   </span>
                 ))}
               </div>
-              <span className="text-[11px] text-[var(--ink-3)] tabular-nums mt-2.5">
-                {isStopwatch
-                  ? `${fillPercent}% / h`
-                  : finishClockText
-                    ? `余 ${fillPercent}% · ${finishClockText}`
-                    : '即将结束'}
-              </span>
             </div>
 
             {!isStopwatch ? (
@@ -164,7 +139,7 @@ export function VesselClock({
                 ))}
               </div>
             ) : (
-              <span className="text-[10px] tracking-[0.14em] text-[var(--ink-3)]">FLOW</span>
+              <span className="h-1.5" />
             )}
           </div>
         </div>

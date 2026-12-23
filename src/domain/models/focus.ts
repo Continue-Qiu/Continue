@@ -10,6 +10,9 @@ export type AmbientBackdropMode = 'off' | 'subtle' | 'immersive';
 
 export type AmbientStyleId = 'silk' | 'glow' | 'mono-flow';
 
+/** 全局界面材质风格：默认哑光 / 液态玻璃 */
+export type SurfaceStyleId = 'default' | 'glass';
+
 /** 交互微音效与钟磬提示音风格 */
 export type SoundProfileId = 'crystal' | 'mechanical' | 'zen';
 

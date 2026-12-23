@@ -12,7 +12,7 @@ import {
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { version } from '../../../../package.json';
 import { CLOCK_FACES, SOUND_PROFILES, THEMES } from '@/domain/constants/presets';
-import type { SoundProfileId } from '@/domain/models/focus';
+import type { SoundProfileId, SurfaceStyleId } from '@/domain/models/focus';
 import { ClockFacePreview } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { LayoutStudioSheet } from '@/features/focus/components/LayoutStudioSheet';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
@@ -35,6 +35,7 @@ import { platform } from '@/platform';
 import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
 import { MotionIcon } from '@/shared/components/MotionIcon';
+import { SegmentedControl } from '@/shared/components/SegmentedControl';
 import { Sheet } from '@/shared/components/Sheet';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { cn } from '@/shared/utils/cn';
@@ -166,6 +167,8 @@ export function SettingsView() {
   const [previewBursts, setPreviewBursts] = useState<Partial<Record<SoundProfileId, number>>>({});
 
   const theme = useSettingsStore((state) => state.theme);
+  const surfaceStyle = useSettingsStore((state) => state.surfaceStyle);
+  const setSurfaceStyle = useSettingsStore((state) => state.setSurfaceStyle);
   const experiencePreset = useSettingsStore((state) => state.experiencePreset);
   const applyExperiencePreset = useSettingsStore((state) => state.applyExperiencePreset);
   const fontFamily = useSettingsStore((state) => state.fontFamily);
@@ -290,10 +293,10 @@ export function SettingsView() {
       <div className="flex items-end justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
-            设置与个性化
+            设置
           </h1>
           <p className="text-xs text-[var(--ink-3)] mt-1">
-            本地优先存储，所有布局、玻璃质感与声学参数均可自由定制并导出备份。
+            所有偏好与专注记录均保存在本地设备。
           </p>
         </div>
 
@@ -334,6 +337,21 @@ export function SettingsView() {
               <span className="mt-0.5 block text-[11px] text-[var(--ink-3)]">{description}</span>
             </button>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-3">
+          <div>
+            <div className="text-sm font-medium text-[var(--ink-1)]">界面材质</div>
+            <p className="mt-0.5 text-xs text-[var(--ink-3)]">默认采用低干扰哑光表面，也可切换为全局液态玻璃。</p>
+          </div>
+          <SegmentedControl<SurfaceStyleId>
+            size="sm"
+            options={[
+              { id: 'default', label: '默认' },
+              { id: 'glass', label: '液态玻璃' },
+            ]}
+            value={surfaceStyle}
+            onChange={setSurfaceStyle}
+          />
         </div>
       </GlassCard>
 

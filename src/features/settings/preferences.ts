@@ -1,23 +1,23 @@
 export const UI_FONTS = {
   default: {
     label: '应用默认',
-    stack: 'Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+    stack: 'Inter, "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
   },
   sans: {
     label: '现代黑体',
-    stack: '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", system-ui, sans-serif',
+    stack: '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Roboto", system-ui, sans-serif',
   },
   serif: {
     label: '雅致宋体',
-    stack: '"Songti SC", SimSun, "Noto Serif CJK SC", "Noto Serif SC", Georgia, serif',
+    stack: '"Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, Georgia, serif',
   },
   kai: {
     label: '书写楷体',
-    stack: '"Kaiti SC", KaiTi, STKaiti, "Noto Serif CJK SC", SimSun, Georgia, serif',
+    stack: '"Kaiti SC", KaiTi, STKaiti, "Noto Serif CJK SC", "Noto Serif SC", cursive, serif',
   },
   mono: {
     label: '等宽字体',
-    stack: 'ui-monospace, SFMono-Regular, Consolas, Menlo, monospace',
+    stack: 'ui-monospace, SFMono-Regular, "JetBrains Mono", Consolas, Menlo, monospace',
   },
 } as const;
 

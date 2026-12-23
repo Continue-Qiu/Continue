@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { ACCENT_PRESETS, DOCK_ITEM_CATALOG } from '@/domain/constants/presets';
-import type { AmbientStyleId, DockItemId, FocusStageLayout, NavPosition } from '@/domain/models/focus';
+import type { AmbientStyleId, DockItemId, FocusStageLayout, NavPosition, SurfaceStyleId } from '@/domain/models/focus';
 import {
   useSettingsStore,
   type AccentChoice,
@@ -72,6 +72,7 @@ function MiniSwitch({
  */
 export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
   const theme = useSettingsStore((s) => s.theme);
+  const surfaceStyle = useSettingsStore((s) => s.surfaceStyle);
   const ambientBackdrop = useSettingsStore((s) => s.ambientBackdrop);
   const ambientStyle = useSettingsStore((s) => s.ambientStyle);
   const navPosition = useSettingsStore((s) => s.navPosition);
@@ -85,6 +86,7 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
   const glassBlur = useSettingsStore((s) => s.glassBlur);
   const accentPreset = useSettingsStore((s) => s.accentPreset);
 
+  const setSurfaceStyle = useSettingsStore((s) => s.setSurfaceStyle);
   const setAmbientBackdrop = useSettingsStore((s) => s.setAmbientBackdrop);
   const setAmbientStyle = useSettingsStore((s) => s.setAmbientStyle);
   const setNavPosition = useSettingsStore((s) => s.setNavPosition);
@@ -145,8 +147,23 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
       className="sm:max-w-[540px]"
     >
       <div className="space-y-5">
-        {/* 1. 导航栏位置与专注舞台构图 */}
+        {/* 1. 界面材质、导航栏位置与专注舞台构图 */}
         <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[var(--ink-3)]">
+              界面材质
+            </span>
+            <SegmentedControl<SurfaceStyleId>
+              size="sm"
+              options={[
+                { id: 'default', label: '默认哑光' },
+                { id: 'glass', label: '液态玻璃' },
+              ]}
+              value={surfaceStyle}
+              onChange={setSurfaceStyle}
+            />
+          </div>
+
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
               导航栏位置
@@ -247,62 +264,66 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
           </div>
         </section>
 
-        {/* 3. 全局 iOS 液态玻璃折射与宝石强调色 */}
+        {/* 3. 液态玻璃折射与强调色 */}
         <section className="rounded-2xl p-3.5 surface-well space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--ink-2)]">全局液态玻璃质感</span>
-            <SegmentedControl<GlassMaterialPreset>
-              size="sm"
-              options={[
-                { id: 'crystal', label: '高透水晶' },
-                { id: 'balanced', label: '均衡液态' },
-                { id: 'frosted', label: '深邃磨砂' },
-              ]}
-              value={currentGlassPreset === 'custom' ? 'balanced' : currentGlassPreset}
-              onChange={applyGlassPreset}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div className="flex justify-between text-[11px] text-[var(--ink-3)] mb-1">
-                <span>通透折射感</span>
-                <span className="tabular-nums">{Math.round((1 - glassOpacity) * 100)}%</span>
+          {surfaceStyle === 'glass' && (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-[var(--ink-2)]">液态玻璃质感</span>
+                <SegmentedControl<GlassMaterialPreset>
+                  size="sm"
+                  options={[
+                    { id: 'crystal', label: '高透水晶' },
+                    { id: 'balanced', label: '均衡液态' },
+                    { id: 'frosted', label: '深邃磨砂' },
+                  ]}
+                  value={currentGlassPreset === 'custom' ? 'balanced' : currentGlassPreset}
+                  onChange={applyGlassPreset}
+                />
               </div>
-              <input
-                type="range"
-                min={0.2}
-                max={0.82}
-                step={0.01}
-                value={1.02 - glassOpacity}
-                onChange={(e) => setGlassOpacity(1.02 - Number(e.target.value))}
-                aria-label="玻璃通透折射感"
-                className="tactile-fader"
-                style={faderStyle(((0.82 - glassOpacity) / 0.62) * 100)}
-              />
-            </div>
 
-            <div>
-              <div className="flex justify-between text-[11px] text-[var(--ink-3)] mb-1">
-                <span>毛玻璃模糊半径</span>
-                <span className="tabular-nums">{glassBlur}px</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div className="flex justify-between text-[11px] text-[var(--ink-3)] mb-1">
+                    <span>通透折射感</span>
+                    <span className="tabular-nums">{Math.round((1 - glassOpacity) * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.2}
+                    max={0.82}
+                    step={0.01}
+                    value={1.02 - glassOpacity}
+                    onChange={(e) => setGlassOpacity(1.02 - Number(e.target.value))}
+                    aria-label="玻璃通透折射感"
+                    className="tactile-fader"
+                    style={faderStyle(((0.82 - glassOpacity) / 0.62) * 100)}
+                  />
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[11px] text-[var(--ink-3)] mb-1">
+                    <span>毛玻璃模糊半径</span>
+                    <span className="tabular-nums">{glassBlur}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={12}
+                    max={48}
+                    step={1}
+                    value={glassBlur}
+                    onChange={(e) => setGlassBlur(Number(e.target.value))}
+                    aria-label="毛玻璃模糊半径"
+                    className="tactile-fader"
+                    style={faderStyle(((glassBlur - 12) / 36) * 100)}
+                  />
+                </div>
               </div>
-              <input
-                type="range"
-                min={12}
-                max={48}
-                step={1}
-                value={glassBlur}
-                onChange={(e) => setGlassBlur(Number(e.target.value))}
-                aria-label="毛玻璃模糊半径"
-                className="tactile-fader"
-                style={faderStyle(((glassBlur - 12) / 36) * 100)}
-              />
-            </div>
-          </div>
+            </>
+          )}
 
           <div>
-            <div className="text-[11px] text-[var(--ink-3)] mb-2">主题宝石强调色</div>
+            <div className="text-[11px] text-[var(--ink-3)] mb-2">强调色</div>
             <div className="flex flex-wrap gap-1.5">
               {accentChoices.map((item) => {
                 const selected = accentPreset === item.id;
