@@ -1,0 +1,339 @@
+import { Check } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { SOUND_PRESETS } from '@/domain/constants/presets';
+import { getSceneVideo } from '@/domain/constants/sceneVideos';
+import type { AmbientBackdropMode, AmbientSourceId, AmbientStyleId } from '@/domain/models/focus';
+import {
+  AMBIENT_SPEED_DEFAULT,
+  AMBIENT_SPEED_MAX,
+  AMBIENT_SPEED_MIN,
+  AMBIENT_SPEED_STEP,
+  CLOCK_DIGIT_COLORS,
+  STANDBY_DIGIT_STYLES,
+  resolveClockDigitColor,
+  type ClockDigitColorId,
+} from '@/features/settings/preferences';
+import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
+import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
+import { triggerTactile } from '@/infrastructure/audio/tactileSound';
+import { GlassCard } from '@/shared/components/GlassCard';
+import { SegmentedControl } from '@/shared/components/SegmentedControl';
+import { cn } from '@/shared/utils/cn';
+
+const BACKDROP_OPTIONS: Array<{ id: AmbientBackdropMode; label: string }> = [
+  { id: 'off', label: '关闭' },
+  { id: 'subtle', label: '柔和' },
+  { id: 'immersive', label: '沉浸' },
+];
+
+const STYLE_OPTIONS: Array<{ id: AmbientStyleId; label: string }> = [
+  { id: 'glow', label: '光晕' },
+  { id: 'mono-flow', label: '纯色流' },
+];
+
+const SOURCE_OPTIONS: Array<{ id: AmbientSourceId; label: string }> = [
+  { id: 'flow', label: '流动效果' },
+  { id: 'video', label: '实景视频' },
+];
+
+const BACKDROP_LABELS: Record<AmbientStyleId, string> = {
+  glow: '柔雾光晕',
+  'mono-flow': '纯色慢流',
+};
+
+function formatSpeed(speed: number): string {
+  return `${Number(speed.toFixed(2))}×`;
+}
+
+export function DisplayPersonalization() {
+  const theme = useSettingsStore((state) => state.theme);
+  const clockFace = useSettingsStore((state) => state.clockFace);
+  const clockDigitStyle = useSettingsStore((state) => state.clockDigitStyle);
+  const clockDigitColor = useSettingsStore((state) => state.clockDigitColor);
+  const clockDigitCustomColor = useSettingsStore((state) => state.clockDigitCustomColor);
+  const setClockDigitStyle = useSettingsStore((state) => state.setClockDigitStyle);
+  const setClockDigitColor = useSettingsStore((state) => state.setClockDigitColor);
+  const setClockDigitCustomColor = useSettingsStore((state) => state.setClockDigitCustomColor);
+  const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
+  const ambientStyle = useSettingsStore((state) => state.ambientStyle);
+  const ambientSource = useSettingsStore((state) => state.ambientSource);
+  const ambientSpeed = useSettingsStore((state) => state.ambientSpeed);
+  const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
+  const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
+  const setAmbientSource = useSettingsStore((state) => state.setAmbientSource);
+  const setAmbientSpeed = useSettingsStore((state) => state.setAmbientSpeed);
+  const activePresetId = useSoundStore((state) => state.backdropPresetId);
+
+  const preview = resolveClockDigitColor(clockDigitColor, clockDigitCustomColor, theme);
+  const previewColor = preview ?? 'var(--ink-1)';
+  const previewMuted = preview ?? 'var(--ink-3)';
+  const backdropOff = ambientBackdrop === 'off';
+  const currentVideo = getSceneVideo(activePresetId);
+  const currentSceneName =
+    SOUND_PRESETS.find((item) => item.id === activePresetId)?.name ?? '当前声景';
+  const speedRatio = ((ambientSpeed - AMBIENT_SPEED_MIN) / (AMBIENT_SPEED_MAX - AMBIENT_SPEED_MIN)) * 100;
+  const speedStyle: CSSProperties = {
+    ['--fader-pct' as string]: `${Math.round(speedRatio)}%`,
+    ['--fader-color' as string]: 'var(--accent)',
+  };
+
+  return (
+    <>
+      <GlassCard className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 id="standby-digits-heading" className="text-sm font-semibold text-[var(--ink-1)]">
+              待机巨幕数字
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-3)]">
+              为超大时间数字单独选择字形与颜色；全局界面字体会继续用于正文和按钮。
+            </p>
+          </div>
+          <span className="rounded-full surface-well px-2.5 py-1 text-[10px] font-medium text-[var(--ink-2)]">
+            {clockFace === 'standby' ? '当前默认 · 待机巨幕' : '应用于待机巨幕表盘'}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] surface-well px-4 py-3.5">
+          <div className="standby-stage" style={{ width: 'auto' }} aria-hidden="true">
+            <div
+              className="standby-preview-digits standby-digits"
+              data-digit-style={clockDigitStyle}
+              data-testid="standby-digit-preview"
+              style={{ color: previewColor }}
+            >
+              <span>25</span>
+              <span className="mx-[0.035em] opacity-50" style={{ color: previewMuted }}>:</span>
+              <span>00</span>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-xs font-medium text-[var(--ink-1)]">实时预览</div>
+            <div className="mt-1 text-[11px] text-[var(--ink-3)]">
+              {STANDBY_DIGIT_STYLES.find((item) => item.id === clockDigitStyle)?.label}
+              {' · '}
+              {CLOCK_DIGIT_COLORS.find((item) => item.id === clockDigitColor)?.label ?? '自定义'}
+            </div>
+            <div className="mt-0.5 font-mono text-[10px] uppercase tracking-wider text-[var(--ink-3)]">
+              {preview ?? 'Theme ink'}
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div className="text-[11px] font-medium tracking-wider text-[var(--ink-3)]">数字样式</div>
+          <div role="group" aria-label="待机巨幕数字样式" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {STANDBY_DIGIT_STYLES.map((item) => {
+              const active = clockDigitStyle === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    triggerTactile('detent');
+                    setClockDigitStyle(item.id);
+                  }}
+                  className={cn(
+                    'standby-stage group rounded-2xl surface-well px-3 py-3 text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]',
+                    active && 'ring-1 ring-[var(--accent)]',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="standby-digits block text-[25px] leading-none"
+                    data-digit-style={item.id}
+                    style={{ color: previewColor }}
+                  >
+                    25:00
+                  </span>
+                  <span className="mt-2 flex items-center justify-between gap-1">
+                    <span className="text-xs font-medium text-[var(--ink-1)]">{item.label}</span>
+                    {active && <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent)]" />}
+                  </span>
+                  <span className="mt-0.5 block text-[10px] text-[var(--ink-3)]">{item.description}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-[11px] font-medium tracking-wider text-[var(--ink-3)]">数字颜色</div>
+          <div role="group" aria-label="待机巨幕数字颜色" className="mt-2 flex flex-wrap items-center gap-2">
+            {CLOCK_DIGIT_COLORS.map((item) => {
+              const active = clockDigitColor === item.id;
+              const swatch =
+                item.id === 'theme'
+                  ? 'var(--ink-1)'
+                  : resolveClockDigitColor(item.id as ClockDigitColorId, clockDigitCustomColor, theme) ??
+                    'var(--ink-1)';
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.label}
+                  aria-label={`数字颜色：${item.label}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    triggerTactile('detent');
+                    setClockDigitColor(item.id);
+                  }}
+                  className={cn(
+                    'h-8 w-8 rounded-full border border-white/20 cursor-pointer transition-all active:scale-90',
+                    active && 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--surface-1)]',
+                  )}
+                  style={{ backgroundColor: swatch }}
+                >
+                  {active && <Check aria-hidden="true" className="m-auto h-4 w-4 text-white mix-blend-difference" />}
+                </button>
+              );
+            })}
+            <label
+              className={cn(
+                'inline-flex h-8 cursor-pointer items-center gap-2 rounded-full surface-well px-2.5 text-[11px] font-medium text-[var(--ink-2)] transition-all hover:text-[var(--ink-1)] focus-within:ring-2 focus-within:ring-[var(--accent)]',
+                clockDigitColor === 'custom' && 'ring-2 ring-[var(--accent)]',
+              )}
+            >
+              <input
+                type="color"
+                aria-label="自定义数字颜色"
+                value={clockDigitCustomColor}
+                onChange={(event) => {
+                  triggerTactile('detent');
+                  setClockDigitCustomColor(event.currentTarget.value);
+                }}
+                className="sr-only"
+              />
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 rounded-full border border-white/25"
+                style={{ background: clockDigitCustomColor }}
+              />
+              自定义
+              {clockDigitColor === 'custom' && (
+                <span className="font-mono text-[10px] uppercase text-[var(--ink-3)]">
+                  {clockDigitCustomColor}
+                </span>
+              )}
+            </label>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-[var(--ink-3)]">
+            预设颜色会随墨石、松烟或素纸背景自动适配明暗；自定义颜色按所选色值原样显示。
+          </p>
+        </div>
+      </GlassCard>
+
+      <GlassCard className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="ambient-flow-heading" className="text-sm font-semibold text-[var(--ink-1)]">
+              动态背景与流速
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-3)]">
+              背景来源、流动风格、浓度与速度都在这里统一控制。可自由切换为流动效果，或随当前声景更换真实场景短片；专注运行时保持所选来源。
+            </p>
+          </div>
+          <span className="rounded-full surface-well px-2.5 py-1 text-[10px] font-medium text-[var(--ink-2)]">
+            {backdropOff
+              ? '已关闭'
+              : ambientSource === 'video' && currentVideo
+                ? `实景视频 · ${currentSceneName}`
+                : `${BACKDROP_LABELS[ambientStyle]} · ${ambientBackdrop === 'subtle' ? '柔和' : '沉浸'}`}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-3.5">
+          <div className="min-w-0">
+            <div className="text-xs font-medium text-[var(--ink-1)]">背景来源</div>
+            <div className="mt-0.5 text-[11px] leading-relaxed text-[var(--ink-3)]">
+              {ambientSource === 'video' && currentVideo
+                ? `当前片段：${currentVideo.title} · Mixkit 免费素材`
+                : '流动效果：光晕或纯色慢流；实景视频会随所选声景自动切换'}
+            </div>
+          </div>
+          <SegmentedControl<AmbientSourceId>
+            size="sm"
+            options={SOURCE_OPTIONS}
+            value={ambientSource}
+            onChange={setAmbientSource}
+            disabled={backdropOff}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-3.5">
+          <div>
+            <div className="text-xs font-medium text-[var(--ink-1)]">背景风格</div>
+            <div className="mt-0.5 text-[11px] text-[var(--ink-3)]">
+              光晕或纯色慢流；切换至实景视频时保留此偏好
+            </div>
+          </div>
+          <SegmentedControl<AmbientStyleId>
+            size="sm"
+            options={STYLE_OPTIONS}
+            value={ambientStyle}
+            onChange={setAmbientStyle}
+            disabled={backdropOff || ambientSource === 'video'}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-3.5">
+          <div>
+            <div className="text-xs font-medium text-[var(--ink-1)]">背景浓度</div>
+            <div className="mt-0.5 text-[11px] text-[var(--ink-3)]">关闭后仍可更换声景与数字颜色</div>
+          </div>
+          <SegmentedControl<AmbientBackdropMode>
+            size="sm"
+            options={BACKDROP_OPTIONS}
+            value={ambientBackdrop}
+            onChange={setAmbientBackdrop}
+          />
+        </div>
+
+        <div className="rounded-2xl surface-well px-4 py-3.5">
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="ambient-flow-speed" className="text-xs font-medium text-[var(--ink-1)]">
+              背景流速
+            </label>
+            <span className="tabular-nums text-xs font-semibold text-[var(--ink-1)]">
+              {formatSpeed(ambientSpeed)}
+            </span>
+          </div>
+          <div className="mt-2 fader-hit-wrap">
+            <input
+              id="ambient-flow-speed"
+              type="range"
+              min={AMBIENT_SPEED_MIN}
+              max={AMBIENT_SPEED_MAX}
+              step={AMBIENT_SPEED_STEP}
+              value={ambientSpeed}
+              disabled={backdropOff}
+              aria-valuetext={`${formatSpeed(ambientSpeed)} 背景流速`}
+              onChange={(event) => setAmbientSpeed(Number(event.target.value))}
+              className="tactile-fader disabled:cursor-not-allowed disabled:opacity-40"
+              style={speedStyle}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[var(--ink-3)]">
+            <span>缓慢 {formatSpeed(AMBIENT_SPEED_MIN)}</span>
+            <button
+              type="button"
+              disabled={backdropOff}
+              onClick={() => {
+                triggerTactile('detent');
+                setAmbientSpeed(AMBIENT_SPEED_DEFAULT);
+              }}
+              className="rounded-full px-2 py-0.5 font-medium text-[var(--ink-2)] transition-colors hover:bg-white/8 hover:text-[var(--ink-1)] disabled:opacity-40 cursor-pointer"
+            >
+              标准 {formatSpeed(AMBIENT_SPEED_DEFAULT)}
+            </button>
+            <span>迅捷 {formatSpeed(AMBIENT_SPEED_MAX)}</span>
+          </div>
+          <p className="mt-2 text-[10px] leading-relaxed text-[var(--ink-3)]">
+            流速同时作用于流动动画和实景视频播放速度；标准 1.0× 已采用更清晰的新流动幅度。
+          </p>
+        </div>
+      </GlassCard>
+    </>
+  );
+}

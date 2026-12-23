@@ -17,17 +17,17 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/focus-desktop.webp" alt="Continue 桌面端专注界面：精密刻度表盘、石墨主题与液态玻璃导航" width="100%" />
+  <img src="docs/screenshots/focus-desktop.webp" alt="Continue 桌面端专注界面：默认待机巨幕、墨石主题与柔雾光晕流动背景" width="100%" />
 </p>
 
-<p align="center"><sub>桌面端 · 墨石主题 · 精密刻度表盘 —— 来自 v1.3.0 生产构建的真实渲染</sub></p>
+<p align="center"><sub>桌面端 · 墨石主题 · 默认待机巨幕与柔雾光晕流动背景 —— 来自 v1.6.0 生产构建的真实渲染</sub></p>
 
 ## 为什么是 Continue
 
 专注工具很容易变成另一块需要管理的待办清单。Continue 选择反过来做：**把复杂留在背后，把安静的界面留给当下。**
 
 - **可信的时间**：以墙钟时间戳而非逐秒累加驱动计时，切后台、息屏或挂起后恢复，剩余时间仍然准确。
-- **不被打断的空间**：7 款精密与巨幕表盘、10 轨实时合成的空间声景、三套动态背景引擎与三套哑光材质主题。
+- **不被打断的空间**：7 款精密与巨幕表盘、10 轨实时合成的空间声景、流动效果与实景视频两类背景、三套哑光材质主题。
 - **可重组的工作室**：导航位置、舞台构图、表盘大小、Dock 按钮、玻璃质感与强调色都可以按自己的方式布置。
 - **只属于你的数据**：无需账号、没有遥测 SDK、音频不依赖远程素材，专注记录保存在设备本地，并支持 JSON 备份与恢复。
 
@@ -36,7 +36,8 @@
 ### 时间，跟随你的节奏
 
 - **4 种计时模式**：经典番茄（25 + 5 分钟）、深度工作（50 + 10 分钟）、不限时长的心流正计时，以及自定义时长与周期。
-- **7 款钟表样式**：精密刻度 `Chrono`、机械翻页 `Split-Flap`、指针时间盘 `Bauhaus`、极简巨幕 `Editorial`、点阵仪表 `Matrix`、刻度容器 `Vessel`、待机巨幕 `StandBy`。
+- **7 款钟表样式**：精密刻度 `Chrono`、机械翻页 `Split-Flap`、指针时间盘 `Bauhaus`、极简巨幕 `Editorial`、点阵仪表 `Matrix`、刻度容器 `Vessel`、待机巨幕 `StandBy`；**待机巨幕现为默认表盘**，旧版默认会一次性平滑迁移，手动选择的其他表盘保持不变。
+- **待机巨幕数字定制**：可在设置中单独选择圆润、纤薄、衬线或等宽数字，并从随主题、暖瓷、琥珀金、珊瑚橘、澄空蓝、青瓷绿、雾紫或自定义取色器中选择颜色；提供实时预览，所有表盘运行时的冒号保持稳定不闪烁。
 - **有始有终的反馈**：完成专注后进行投入度评分与简短复盘，洞察页按日、周、分类和连续天数汇总；删除记录支持一键撤销。
 - **键盘友好**：`Space` 开始/暂停，`↑` `↓` 调时，`C` 切换表盘，`M` 切换静音，`F` 进入沉浸，`R` 重置，`Esc` 退出。
 
@@ -46,7 +47,8 @@
 - **8 套场景预设**：雨夜书房、冬夜壁炉、松林晨雾、深海潮汐、午后咖啡馆、午夜列车、星轨心流、纯粹静音；每套场景有自己的丝绸色板、节奏与声场配比。
 - **专注声景轮盘**：在专注页打开轮盘，滑动浏览并确认场景。切换时原声先淡出，背景模糊换景，新声与画面再一起渐显。声景页选择场景也会同步专注背景；手动混音保留最近选中的场景画面。
 - **空间声学与微交互**：程序化卷积混响、三维声像、多模态物理合成瞬态；内置「液态琉璃 / 精密机械 / 木鱼颂钵」3 套界面微声学与阶段钟磬主题。
-- **三引擎动态背景**：「哑光丝绒」、「柔雾光晕」与纯 CSS GPU 合成的「纯色流（mono-flow）」可按需切换，支持关闭 / 柔和 / 沉浸三档与减少动态效果静止降级。
+- **流动背景与实景视频双来源**：流动效果保留「柔雾光晕」与纯 CSS GPU 合成的「纯色流（mono-flow）」，加强流动幅度、亮度与默认速度；也可切换为与当前声景匹配的实景视频，八套场景各有独立的本地 1080p 高码率静音短片，涵盖雾中森林公路、暖光复古咖啡馆与夜间列车。支持关闭 / 柔和 / 沉浸三档与减少动态效果降级。
+- **背景流速**：设置中统一调节 `0.5×–2.0×`，同时控制流动动画与视频播放速度；数字显示稳定不闪烁。
 
 ### 一间可以重新布置的专注工作室
 
@@ -75,8 +77,14 @@
 
 | 界面与布局工坊 | 声景与氛围 |
 | :---: | :---: |
-| <img src="docs/screenshots/layout-studio.webp" alt="界面与布局工坊，实时调节导航、舞台、玻璃质感与强调色" width="100%" /> | <img src="docs/screenshots/soundscape-desktop.webp" alt="声景与氛围页面，内置 10 轨混音、场景卡与动态背景设置" width="100%" /> |
-| 实时调整导航、舞台构图、玻璃材质与强调色 | 10 轨混音台、场景预设与动态背景开关 |
+| <img src="docs/screenshots/layout-studio.webp" alt="界面与布局工坊，实时调节导航、舞台、玻璃质感与强调色" width="100%" /> | <img src="docs/screenshots/soundscape-desktop.webp" alt="声景与氛围页面，内置 10 轨混音与八套沉浸场景卡" width="100%" /> |
+| 实时调整导航、舞台构图、玻璃材质与强调色 | 10 轨混音台与八套沉浸声景 |
+
+<p align="center">
+  <img src="docs/screenshots/focus-video.webp" alt="待机巨幕叠加雨夜书房对应的实景视频背景：雨滴滑落的玻璃窗" width="100%" />
+</p>
+
+<p align="center"><sub>实景视频背景 · 雨夜书房对应雨窗片段（设置中可随时切回流动效果）</sub></p>
 
 <p align="center">
   <img src="docs/screenshots/insights-demo.webp" alt="洞察页面：四张指标卡、7 日分布、分类占比、12 周专注热力图与最近记录" width="88%" />
@@ -104,7 +112,7 @@
 在 Windows 上可以使用以下命令核对下载文件的 SHA-256：
 
 ```powershell
-Get-FileHash .\Continue-v1.5.0-release.apk -Algorithm SHA256
+Get-FileHash .\Continue-v1.6.0-release.apk -Algorithm SHA256
 ```
 
 也可以打开同目录下的 `.sha256.txt` 对照校验值。**安装新版本前建议先在「设置 → 数据与备份」导出 JSON 备份。**
@@ -143,7 +151,7 @@ npm run preview
 | `npm test` | Vitest 单元测试：计时状态机、统计、表盘预设、声景、视口与定制能力 |
 | `npm run build` | 生成 Web / PWA 生产资源与 Service Worker |
 
-历史发布的工程验证见 [v1.3.0 项目报告](docs/server-and-project-research-report.md)；本次改动见 [v1.5.0 发布说明](releases/RELEASE_NOTES_v1.5.0.md)。
+历史发布的工程验证见 [v1.3.0 项目报告](docs/server-and-project-research-report.md)；当前版本功能与验证记录见 [v1.6.0 发布说明](releases/RELEASE_NOTES_v1.6.0.md)。
 
 ### 构建 Android 签名包
 
@@ -185,7 +193,7 @@ Continue/
 │   ├── app/                  # AppShell、AppProviders、AmbientCanvas、ErrorBoundary
 │   ├── domain/               # 模型、预设、timerEngine、statsCalculator（无 UI 依赖）
 │   ├── features/
-│   │   ├── focus/            # 专注舞台、布局工坊、6 款表盘、呼吸、会话复盘
+│   │   ├── focus/            # 专注舞台、布局工坊、7 款表盘、呼吸、会话复盘
 │   │   ├── soundscape/       # 混音台、8 套场景、丝绸极光画布
 │   │   ├── insights/         # 指标卡、7 日分布、分类占比、12 周热力图
 │   │   └── settings/         # 主题、偏好、备份、诊断与布局设置
@@ -196,7 +204,7 @@ Continue/
 ├── android/                  # Capacitor 7 原生 Android 工程
 ├── docs/                     # 项目报告、架构设计、部署指南、展示截图
 ├── releases/                 # 版本说明（APK 与哈希文件只作为 Release 附件）
-├── public/                   # 品牌图标与 PWA 资源
+├── public/                   # 品牌图标、PWA 资源与八段 1080p 实景视频
 ├── tests/                    # Vitest 单元测试
 └── deploy/                   # Nginx 配置模板
 ```
@@ -205,12 +213,15 @@ Continue/
 
 ## 文档与版本记录
 
-- [**项目报告（v1.3.0）**](docs/server-and-project-research-report.md)：产品定位、关键决策、工程验证、发布物与后续方向。
+- [**项目报告（v1.3.0 基线）**](docs/server-and-project-research-report.md)：产品定位、关键决策、工程验证、发布物与后续方向。
 - [**系统架构设计**](docs/architecture.md)：分层边界、计时与统计引擎、声学架构、平台桥接与视觉规范。
 - [**部署与跨端 App 封装指南**](docs/app-packaging-guide.md)：Web/PWA 部署、Android 签名构建、发布检查与后续打包路径。
 - [**v1.3.0 发布说明**](releases/RELEASE_NOTES_v1.3.0.md)：液态玻璃、布局工坊、空间声学与稳定性修复。
 - [**v1.4.0 发布说明**](releases/RELEASE_NOTES_v1.4.0.md)：场景轮盘、音画过渡、体验预设与设置整理。
+- [**实景视频来源与许可**](docs/video-credits.md)：八段 1080p 背景短片的 Mixkit / Pexels 原始来源、作者、许可与高码率处理记录。
 - [**v1.5.0 发布说明**](releases/RELEASE_NOTES_v1.5.0.md)：纯色同系慢流背景引擎、iOS StandBy 风格待机巨幕表盘与一键待机体验预设。
+- [**v1.5.1 发布说明**](releases/RELEASE_NOTES_v1.5.1.md)：默认哑光材质、全局字体与导航修复、专注纯时无字。
+- [**v1.6.0 发布说明**](releases/RELEASE_NOTES_v1.6.0.md)：默认待机巨幕、数字定制、背景提速与实景视频重制。
 - [全部历史版本](https://github.com/Continue-Qiu/Continue/releases)：每个版本的 Release 附件与更新记录。
 
 ### 版本路线
@@ -223,7 +234,9 @@ Continue/
 | v1.2.1 | 手机与平板竖屏的悬浮玻璃底部胶囊导航 |
 | v1.3.0 | 全局液态玻璃、布局工坊、空间声学重制、图标物理动效与洞察页修复 |
 | v1.4.0 | 场景联动、专注声景轮盘、极简/默认/自定义、字体与关于 |
-| **v1.5.0** | **纯色流动背景引擎（mono-flow）、iOS StandBy 超大数字表盘与待机巨幕体验预设** |
+| v1.5.0 | 纯色流动背景引擎（mono-flow）、iOS StandBy 超大数字表盘与待机巨幕体验预设 |
+| v1.5.1 | 默认哑光材质、全局字体与导航修复、专注纯时无字 |
+| **v1.6.0** | **待机巨幕设为默认、数字样式与颜色定制、背景流动加强、移除丝绒、八段 1080p 实景视频与背景流速** |
 
 > 当前交付范围为 Web、PWA 与 Android。架构为 iOS / Tauri 桌面封装预留了边界，但这两个目标尚未包含在本仓库的已发布构建中；云端同步同样不属于当前版本功能。
 

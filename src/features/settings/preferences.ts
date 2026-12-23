@@ -37,3 +37,79 @@ export const EXPERIENCE_PRESETS = [
 ] as const;
 
 export type ExperiencePresetId = (typeof EXPERIENCE_PRESETS)[number]['id'];
+
+/** 待机巨幕数字样式：仅作用于 StandBy 超大时间数字，独立于全局界面字体。 */
+export const STANDBY_DIGIT_STYLES = [
+  { id: 'rounded', label: '圆润', description: '经典待机' },
+  { id: 'thin', label: '纤薄', description: '轻盈细线' },
+  { id: 'serif', label: '衬线', description: '书卷气息' },
+  { id: 'mono', label: '等宽', description: '数码仪器' },
+] as const;
+
+export type ClockDigitStyleId = (typeof STANDBY_DIGIT_STYLES)[number]['id'];
+
+export function sanitizeClockDigitStyle(
+  input: unknown,
+  fallback: ClockDigitStyleId,
+): ClockDigitStyleId {
+  return typeof input === 'string' && STANDBY_DIGIT_STYLES.some((item) => item.id === input)
+    ? (input as ClockDigitStyleId)
+    : fallback;
+}
+
+/** 待机巨幕数字颜色：可选跟随主题、成对的主题色，或完全自定义的十六进制颜色。 */
+export const CLOCK_DIGIT_COLORS = [
+  { id: 'theme', label: '随主题', dark: null, light: null },
+  { id: 'ivory', label: '暖瓷', dark: '#FFF1DA', light: '#4B321D' },
+  { id: 'amber', label: '琥珀金', dark: '#FFD084', light: '#8B4B0A' },
+  { id: 'coral', label: '珊瑚橘', dark: '#FF9D82', light: '#A53D2C' },
+  { id: 'sky', label: '澄空蓝', dark: '#9CD8FF', light: '#155F85' },
+  { id: 'mint', label: '青瓷绿', dark: '#9BE3C2', light: '#14644D' },
+  { id: 'lilac', label: '雾紫', dark: '#D4BEFF', light: '#5D3B9D' },
+] as const;
+
+export type ClockDigitColorId = (typeof CLOCK_DIGIT_COLORS)[number]['id'] | 'custom';
+
+export const CLOCK_DIGIT_CUSTOM_COLOR_DEFAULT = '#E7B46A';
+
+export function sanitizeClockDigitColor(
+  input: unknown,
+  fallback: ClockDigitColorId,
+): ClockDigitColorId {
+  return input === 'custom' ||
+    (typeof input === 'string' && CLOCK_DIGIT_COLORS.some((item) => item.id === input))
+    ? (input as ClockDigitColorId)
+    : fallback;
+}
+
+export function sanitizeClockHexColor(input: unknown, fallback: string): string {
+  return typeof input === 'string' && /^#[0-9a-f]{6}$/i.test(input)
+    ? input.toLowerCase()
+    : fallback;
+}
+
+export function resolveClockDigitColor(
+  choice: ClockDigitColorId,
+  customColor: string,
+  theme: ThemeId,
+): string | null {
+  if (choice === 'theme') return null;
+  if (choice === 'custom') {
+    return sanitizeClockHexColor(customColor, CLOCK_DIGIT_CUSTOM_COLOR_DEFAULT);
+  }
+  const preset = CLOCK_DIGIT_COLORS.find((item) => item.id === choice);
+  if (!preset || preset.id === 'theme') return null;
+  return theme === 'paper' ? preset.light : preset.dark;
+}
+
+/** 主页背景流速倍率：1.0× 保持当前默认观感。 */
+export const AMBIENT_SPEED_MIN = 0.5;
+export const AMBIENT_SPEED_MAX = 2;
+export const AMBIENT_SPEED_DEFAULT = 1;
+export const AMBIENT_SPEED_STEP = 0.05;
+
+export function sanitizeAmbientSpeed(input: unknown, fallback: number): number {
+  if (typeof input !== 'number' || !Number.isFinite(input)) return fallback;
+  return Math.round(Math.min(AMBIENT_SPEED_MAX, Math.max(AMBIENT_SPEED_MIN, input)) * 100) / 100;
+}
+import type { ThemeId } from '@/domain/models/focus';

@@ -177,7 +177,7 @@ export function AppShell() {
 
   return (
     <div className="relative app-viewport overflow-hidden bg-[var(--surface-0)]">
-      {/* 全屏动态流体舞台（支持哑光丝绒 / 柔雾光晕双引擎） */}
+      {/* 全屏动态背景（流动效果与当前声景匹配的实景视频） */}
       <AmbientCanvas />
       <div className="grain-overlay" aria-hidden="true" />
 

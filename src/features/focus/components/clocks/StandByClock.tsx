@@ -1,4 +1,6 @@
 import type { WheelEvent as ReactWheelEvent } from 'react';
+import { resolveClockDigitColor } from '@/features/settings/preferences';
+import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
@@ -26,6 +28,15 @@ export function StandByClock({
   const isRunning = status === 'running';
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
+  const theme = useSettingsStore((state) => state.theme);
+  const digitStyle = useSettingsStore((state) => state.clockDigitStyle);
+  const digitColorChoice = useSettingsStore((state) => state.clockDigitColor);
+  const digitCustomColor = useSettingsStore((state) => state.clockDigitCustomColor);
+  const customColor = resolveClockDigitColor(digitColorChoice, digitCustomColor, theme);
+  const primaryColor = customColor ?? 'var(--ink-1)';
+  const liveColor = customColor ?? accentColor;
+  const mutedColor = customColor ?? 'var(--ink-2)';
+  const colonColor = customColor ?? (isRunning ? accentColor : 'var(--ink-3)');
   const clampedRatio = Math.max(0, Math.min(1, progress));
 
   const rawParts = formattedTime.split(':');
@@ -53,12 +64,20 @@ export function StandByClock({
       )}
     >
       {/* 1. 手机 / 平板竖屏：上下双行超大数字叠排（零多余文字） */}
-      <div className="standby-digits standby-stack-portrait" aria-hidden="true">
-        <span className="block text-[var(--ink-1)]">{topPair}</span>
-        <span className="relative block" style={{ color: isRunning ? accentColor : 'var(--ink-1)' }}>
+      <div
+        className="standby-digits standby-stack-portrait"
+        data-digit-style={digitStyle}
+        style={{ color: primaryColor }}
+        aria-hidden="true"
+      >
+        <span className="block">{topPair}</span>
+        <span className="relative block" style={{ color: isRunning ? liveColor : primaryColor }}>
           <span style={{ opacity: isRunning ? 1 : 0.78 }}>{bottomPair}</span>
           {trailingSeconds !== null && (
-            <span className="ml-1.5 align-baseline text-[0.24em] font-bold tracking-[-0.02em] text-[var(--ink-2)] opacity-75">
+            <span
+              className="ml-1.5 align-baseline text-[0.24em] font-bold tracking-[-0.02em] opacity-75"
+              style={{ color: mutedColor }}
+            >
               :{trailingSeconds}
             </span>
           )}
@@ -67,8 +86,10 @@ export function StandByClock({
 
       {/* 2. 横屏 / 桌面端：单行超大圆润数字铺满视觉中心 */}
       <div
-        className="standby-digits standby-row-landscape text-[var(--ink-1)]"
+        className="standby-digits standby-row-landscape"
+        data-digit-style={digitStyle}
         data-long={hasHours ? 'true' : undefined}
+        style={{ color: primaryColor }}
         aria-hidden="true"
       >
         {rawParts.map((part, idx) => {
@@ -80,10 +101,9 @@ export function StandByClock({
                 <span
                   className={cn(
                     'mx-[0.02em] -translate-y-[0.055em] inline-block transition-opacity duration-300',
-                    isRunning && 'colon-blink',
                   )}
                   style={{
-                    color: isRunning ? accentColor : 'var(--ink-3)',
+                    color: colonColor,
                     opacity: isRunning ? 0.9 : 0.55,
                   }}
                 >
@@ -93,7 +113,7 @@ export function StandByClock({
               <span
                 style={
                   isLastSegment && !hasHours && isRunning
-                    ? { color: accentColor }
+                    ? { color: liveColor }
                     : undefined
                 }
               >

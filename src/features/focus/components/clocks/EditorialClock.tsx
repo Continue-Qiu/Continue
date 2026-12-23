@@ -18,7 +18,6 @@ export function EditorialClock({
   onAdjust,
 }: ClockFaceProps) {
   const isBreak = phase !== 'focus';
-  const isRunning = status === 'running';
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
   const clampedPct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
@@ -51,10 +50,9 @@ export function EditorialClock({
           <span key={idx} className="inline-flex items-baseline">
             {idx > 0 && (
               <span
-                className={cn(
-                  'mx-[0.04em] text-[var(--ink-3)] font-thin',
-                  isRunning && 'colon-blink',
-                )}
+            className={cn(
+              'mx-[0.04em] text-[var(--ink-3)] font-thin',
+            )}
               >
                 :
               </span>

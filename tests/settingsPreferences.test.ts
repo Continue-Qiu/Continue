@@ -98,8 +98,8 @@ describe('settings experience and typography', () => {
     get().applyExperiencePreset('default');
     expect(get()).toMatchObject({
       experiencePreset: 'default',
-      clockFace: 'chronograph',
-      ambientStyle: 'silk',
+      clockFace: 'standby',
+      ambientStyle: 'glow',
       showQuickAdjust: true,
     });
   });
@@ -111,6 +111,14 @@ describe('settings experience and typography', () => {
     expect(markup).not.toMatch(/动态背景风格|动态背景浓度/);
     expect(markup).toContain('全局字体');
     expect(markup).toContain('雅致宋体');
+    expect(markup).toContain('待机巨幕数字');
+    expect(markup).toContain('背景流速');
+    expect(markup).toContain('数字样式');
+    expect(markup).toContain('数字颜色');
+    expect(markup).toContain('背景来源');
+    expect(markup).toContain('实景视频');
+    expect(markup).toContain('流动效果');
+    expect(markup).not.toContain('丝绒');
     expect(markup).toContain('aria-pressed="true"');
     expect(markup).toContain(`Continue（专注） · v${version}`);
   });

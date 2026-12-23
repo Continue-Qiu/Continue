@@ -192,7 +192,7 @@
   padding-right: var(--safe-right);
 }
 
-/* 全屏动态氛围舞台（支持「哑光丝绒流体」、「经典柔雾光晕」与「纯色同系慢流」三套引擎） */
+/* 全屏动态氛围舞台（支持「柔雾光晕」、「纯色同系流动」与「实景视频」） */
 .scene-backdrop {
   position: fixed;
   inset: 0;
@@ -231,22 +231,50 @@
   will-change: opacity;
 }
 
-/* 风格三：纯色同系流动背景（纯 CSS GPU 合成，仅动画 transform 与 opacity，零 CPU 像素计算） */
+/* 实景视频背景：静音循环、全屏裁切，叠加上下文色纱与暗角以保持前景可读 */
+.ambient-stage-video {
+  background: #090a0c;
+}
+
+.ambient-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  filter: saturate(0.98) contrast(1.03);
+  transition: filter 600ms ease, transform 900ms ease;
+}
+
+.ambient-stage-video[data-intensity='subtle'] .ambient-video {
+  filter: saturate(0.8) contrast(0.98) blur(1.1px);
+  transform: scale(1.025);
+}
+
+.ambient-video-grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: background 700ms ease;
+}
+
+/* 纯色同系流动背景（纯 CSS GPU 合成，仅动画 transform 与 opacity，零 CPU 像素计算） */
 .ambient-stage-mono {
   background-color: var(--surface-0);
-  --mono-layer-alpha: 0.92;
+  --mono-layer-alpha: 0.98;
 }
 
 .ambient-stage-mono[data-intensity='subtle'] {
-  --mono-layer-alpha: 0.56;
+  --mono-layer-alpha: 0.7;
 }
 
 .ambient-stage-mono[data-running='true'] {
-  --mono-layer-alpha: 0.8;
+  --mono-layer-alpha: 0.92;
 }
 
 .ambient-stage-mono[data-intensity='subtle'][data-running='true'] {
-  --mono-layer-alpha: 0.48;
+  --mono-layer-alpha: 0.6;
 }
 
 .ambient-mono-field {
@@ -272,13 +300,13 @@
   height: 124vmax;
   top: -32vmax;
   left: -26vmax;
-  opacity: 0.86;
+  opacity: 0.94;
   background: radial-gradient(
     circle at 46% 46%,
     var(--mono-wave-a) 0%,
     transparent 68%
   );
-  animation: mono-flow-a 20s ease-in-out infinite alternate;
+  animation: mono-flow-a var(--mono-duration-a, 13s) ease-in-out infinite alternate;
 }
 
 .ambient-stage-mono::after {
@@ -286,13 +314,13 @@
   height: 132vmax;
   bottom: -36vmax;
   right: -28vmax;
-  opacity: 0.82;
+  opacity: 0.9;
   background: radial-gradient(
     circle at 54% 54%,
     var(--mono-wave-b) 0%,
     transparent 70%
   );
-  animation: mono-flow-b 28s ease-in-out -8s infinite alternate-reverse;
+  animation: mono-flow-b var(--mono-duration-b, 18s) ease-in-out -6s infinite alternate-reverse;
 }
 
 .ambient-mono-field::before {
@@ -300,57 +328,57 @@
   height: 112vmax;
   top: -10vmax;
   left: 6vmax;
-  opacity: 0.76;
+  opacity: 0.88;
   background: radial-gradient(
     circle at 50% 50%,
     var(--mono-wave-c) 0%,
     transparent 66%
   );
-  animation: mono-flow-c 24s ease-in-out -14s infinite alternate;
+  animation: mono-flow-c var(--mono-duration-c, 15s) ease-in-out -9s infinite alternate;
 }
 
 @keyframes mono-flow-a {
   0% {
-    transform: translate3d(-4vw, -3vh, 0) scale(0.96);
-    opacity: 0.68;
+    transform: translate3d(-8vw, -5vh, 0) scale(0.9);
+    opacity: 0.58;
   }
   50% {
-    transform: translate3d(9vw, 7vh, 0) scale(1.07);
-    opacity: 0.94;
+    transform: translate3d(18vw, 12vh, 0) scale(1.16);
+    opacity: 0.98;
   }
   100% {
-    transform: translate3d(4vw, 13vh, 0) scale(1.01);
-    opacity: 0.76;
+    transform: translate3d(8vw, 22vh, 0) scale(1.02);
+    opacity: 0.8;
   }
 }
 
 @keyframes mono-flow-b {
   0% {
-    transform: translate3d(3vw, 4vh, 0) scale(1.05);
-    opacity: 0.72;
+    transform: translate3d(6vw, 7vh, 0) scale(1.1);
+    opacity: 0.62;
   }
   50% {
-    transform: translate3d(-10vw, -8vh, 0) scale(0.94);
-    opacity: 0.92;
+    transform: translate3d(-20vw, -14vh, 0) scale(0.88);
+    opacity: 0.98;
   }
   100% {
-    transform: translate3d(-5vw, -14vh, 0) scale(1.08);
+    transform: translate3d(-10vw, -24vh, 0) scale(1.18);
     opacity: 0.78;
   }
 }
 
 @keyframes mono-flow-c {
   0% {
-    transform: translate3d(-6vw, 5vh, 0) scale(0.94);
-    opacity: 0.54;
+    transform: translate3d(-12vw, 10vh, 0) scale(0.88);
+    opacity: 0.46;
   }
   50% {
-    transform: translate3d(8vw, -6vh, 0) scale(1.1);
-    opacity: 0.88;
+    transform: translate3d(16vw, -12vh, 0) scale(1.18);
+    opacity: 0.94;
   }
   100% {
-    transform: translate3d(2vw, 8vh, 0) scale(0.99);
-    opacity: 0.64;
+    transform: translate3d(4vw, 16vh, 0) scale(0.98);
+    opacity: 0.72;
   }
 }
 
@@ -365,34 +393,34 @@
 .ambient-blob {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(88px);
+  filter: blur(70px);
   transform: translate3d(0, 0, 0);
   will-change: transform, opacity;
   transition: background 1.2s ease, opacity 1.1s ease;
 }
 
 .ambient-drift-a {
-  width: min(82vw, 760px);
-  height: min(82vw, 760px);
-  top: -22%;
-  left: -16%;
+  width: min(88vw, 900px);
+  height: min(88vw, 900px);
+  top: -26%;
+  left: -20%;
   animation: drift-a 34s ease-in-out infinite alternate;
 }
 
 .ambient-drift-b {
-  width: min(86vw, 820px);
-  height: min(86vw, 820px);
-  bottom: -28%;
-  right: -18%;
+  width: min(92vw, 980px);
+  height: min(92vw, 980px);
+  bottom: -30%;
+  right: -22%;
   animation: drift-b 42s ease-in-out infinite alternate;
 }
 
 .ambient-drift-c {
-  width: min(64vw, 560px);
-  height: min(64vw, 560px);
-  top: 22%;
-  left: 28%;
-  opacity: 0.72;
+  width: min(72vw, 680px);
+  height: min(72vw, 680px);
+  top: 18%;
+  left: 24%;
+  opacity: 0.88;
   animation: drift-c 29s ease-in-out infinite alternate;
 }
 
@@ -409,34 +437,34 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translate3d(14vw, 10vh, 0) scale(1.12);
+    transform: translate3d(22vw, 16vh, 0) scale(1.2);
   }
   100% {
-    transform: translate3d(6vw, 18vh, 0) scale(0.95);
+    transform: translate3d(10vw, 26vh, 0) scale(0.92);
   }
 }
 
 @keyframes drift-b {
   0% {
-    transform: translate3d(0, 0, 0) scale(1.06);
+    transform: translate3d(0, 0, 0) scale(1.08);
   }
   50% {
-    transform: translate3d(-16vw, -12vh, 0) scale(0.92);
+    transform: translate3d(-26vw, -18vh, 0) scale(0.88);
   }
   100% {
-    transform: translate3d(-8vw, -20vh, 0) scale(1.1);
+    transform: translate3d(-12vw, -28vh, 0) scale(1.18);
   }
 }
 
 @keyframes drift-c {
   0% {
-    transform: translate3d(-8vw, -6vh, 0) scale(0.94);
+    transform: translate3d(-10vw, -8vh, 0) scale(0.9);
   }
   50% {
-    transform: translate3d(12vw, 8vh, 0) scale(1.14);
+    transform: translate3d(22vw, 15vh, 0) scale(1.22);
   }
   100% {
-    transform: translate3d(-4vw, 12vh, 0) scale(1);
+    transform: translate3d(-8vw, 20vh, 0) scale(0.98);
   }
 }
 
@@ -696,16 +724,6 @@
   }
 }
 
-@keyframes colon-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
-}
-
 @keyframes level-meter {
   0%,
   100% {
@@ -732,10 +750,6 @@
 
 .toast-enter {
   animation: toast-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.colon-blink {
-  animation: colon-pulse 1s ease-in-out infinite;
 }
 
 .animate-level {
@@ -904,7 +918,6 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   .view-enter,
   .sheet-enter,
   .toast-enter,
-  .colon-blink,
   .animate-level,
   .clock-swap,
   .flap-top-anim,
@@ -1337,6 +1350,66 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   font-feature-settings: "tnum" 1;
   letter-spacing: -0.042em;
   line-height: 0.88;
+}
+
+.standby-preview-digits {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  font-size: clamp(46px, 16vw, 88px);
+  line-height: 0.9;
+}
+
+/* 待机数字样式独立于全局界面字体：即使用户更换了正文字体，也能在设置中精确选择数字观感。 */
+.standby-stage .standby-digits[data-digit-style='rounded'],
+.standby-stage .standby-digits[data-digit-style='rounded'] * {
+  font-family:
+    "SF Pro Rounded", ui-rounded, "SF Pro Display", "Inter", "HarmonyOS Sans",
+    "MiSans", "PingFang SC", system-ui, -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+.standby-stage .standby-digits[data-digit-style='thin'],
+.standby-stage .standby-digits[data-digit-style='thin'] * {
+  font-family:
+    "SF Pro Display", "Helvetica Neue", "Segoe UI Variable Display", "Segoe UI",
+    "PingFang SC", system-ui, sans-serif !important;
+}
+
+.standby-stage .standby-digits[data-digit-style='serif'],
+.standby-stage .standby-digits[data-digit-style='serif'] * {
+  font-family:
+    "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    "Songti SC", "Noto Serif CJK SC", serif !important;
+}
+
+.standby-stage .standby-digits[data-digit-style='mono'],
+.standby-stage .standby-digits[data-digit-style='mono'] * {
+  font-family:
+    "SF Mono", "JetBrains Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace !important;
+}
+
+.standby-stage .standby-digits[data-digit-style] * {
+  font-weight: inherit !important;
+}
+
+.standby-stage .standby-digits[data-digit-style='rounded'] {
+  font-weight: 800;
+  letter-spacing: -0.042em;
+}
+
+.standby-stage .standby-digits[data-digit-style='thin'] {
+  font-weight: 300;
+  letter-spacing: -0.055em;
+}
+
+.standby-stage .standby-digits[data-digit-style='serif'] {
+  font-weight: 600;
+  letter-spacing: -0.05em;
+}
+
+.standby-stage .standby-digits[data-digit-style='mono'] {
+  font-weight: 500;
+  letter-spacing: -0.065em;
 }
 
 /* 默认：手机 / 平板竖屏双行上下大字叠排 */

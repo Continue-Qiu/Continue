@@ -128,13 +128,13 @@ export function FlipClock({
           <>
             <FlipSegment value={parts[0]} compact />
             <div className={cn('h-[clamp(96px,28dvh,130px)] flex flex-col justify-center gap-2.5')}>
-              <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
-              <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
+              <span className="h-2 w-2 rounded-full bg-[var(--ink-3)]" />
+              <span className="h-2 w-2 rounded-full bg-[var(--ink-3)]" />
             </div>
             <FlipSegment value={parts[1]} compact />
             <div className={cn('h-[clamp(96px,28dvh,130px)] flex flex-col justify-center gap-2.5')}>
-              <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
-              <span className={cn('h-2 w-2 rounded-full bg-[var(--ink-3)]', isRunning && 'colon-blink')} />
+              <span className="h-2 w-2 rounded-full bg-[var(--ink-3)]" />
+              <span className="h-2 w-2 rounded-full bg-[var(--ink-3)]" />
             </div>
             <FlipSegment value={parts[2]} compact />
           </>
@@ -148,17 +148,11 @@ export function FlipClock({
               )}
             >
               <span
-                className={cn(
-                  'h-2 w-2 rounded-full transition-colors',
-                  isRunning && 'colon-blink',
-                )}
+                className="h-2 w-2 rounded-full transition-colors"
                 style={{ backgroundColor: isRunning ? accentColor : 'var(--ink-3)' }}
               />
               <span
-                className={cn(
-                  'h-2 w-2 rounded-full transition-colors',
-                  isRunning && 'colon-blink',
-                )}
+                className="h-2 w-2 rounded-full transition-colors"
                 style={{ backgroundColor: isRunning ? accentColor : 'var(--ink-3)' }}
               />
             </div>

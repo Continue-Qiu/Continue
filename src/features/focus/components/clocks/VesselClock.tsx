@@ -18,7 +18,6 @@ export function VesselClock({
   onAdjust,
 }: ClockFaceProps) {
   const isBreak = phase !== 'focus';
-  const isRunning = status === 'running';
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
 
@@ -112,10 +111,9 @@ export function VesselClock({
                   <span key={idx} className="inline-flex items-baseline">
                     {idx > 0 && (
                       <span
-                        className={cn(
-                          'mx-[1px] text-[var(--ink-3)] font-extralight',
-                          isRunning && 'colon-blink',
-                        )}
+              className={cn(
+                'mx-[1px] text-[var(--ink-3)] font-extralight',
+              )}
                       >
                         :
                       </span>

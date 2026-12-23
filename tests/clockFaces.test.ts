@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLOCK_FACES } from '@/domain/constants/presets';
 import { DOT_MATRIX_GLYPHS } from '@/features/focus/components/clocks/dotMatrixFont';
+import { DEFAULT_SETTINGS } from '@/features/settings/store/useSettingsStore';
 
 describe('clockFaces — 多风格钟表预设与点阵字库校验', () => {
   it('包含 7 款唯一钟表样式且默认 chronograph 排在首位', () => {
@@ -14,6 +15,7 @@ describe('clockFaces — 多风格钟表预设与点阵字库校验', () => {
     expect(ids.has('dotmatrix')).toBe(true);
     expect(ids.has('vessel')).toBe(true);
     expect(ids.has('standby')).toBe(true);
+    expect(DEFAULT_SETTINGS.clockFace).toBe('standby');
   });
 
   it('5×7 点阵字库覆盖 0-9 与冒号且矩阵维度一致', () => {

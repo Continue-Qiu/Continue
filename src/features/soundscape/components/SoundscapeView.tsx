@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type CSSProperties } from 'react';
 import { SOUND_CHANNELS, SOUND_PRESETS } from '@/domain/constants/presets';
-import type { AmbientBackdropMode, AmbientStyleId } from '@/domain/models/focus';
 import type { SoundChannelId } from '@/domain/models/soundscape';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { SceneArt } from '@/features/soundscape/components/SceneArt';
@@ -26,7 +25,6 @@ import {
   type IconMotionVariant,
   type LiveAmbientMotion,
 } from '@/shared/components/MotionIcon';
-import { SegmentedControl } from '@/shared/components/SegmentedControl';
 import { cn } from '@/shared/utils/cn';
 
 const CHANNEL_ICON: Record<SoundChannelId, typeof CloudRain> = {
@@ -68,18 +66,6 @@ const CHANNEL_LIVE_MOTION: Record<SoundChannelId, LiveAmbientMotion> = {
   binaural: 'pulse',
 };
 
-const BACKDROP_OPTIONS: Array<{ id: AmbientBackdropMode; label: string }> = [
-  { id: 'off', label: '关闭' },
-  { id: 'subtle', label: '柔和' },
-  { id: 'immersive', label: '沉浸' },
-];
-
-const STYLE_OPTIONS: Array<{ id: AmbientStyleId; label: string }> = [
-  { id: 'silk', label: '丝绒' },
-  { id: 'glow', label: '光晕' },
-  { id: 'mono-flow', label: '纯色流' },
-];
-
 function faderStyle(value: number, color = 'var(--accent)'): CSSProperties {
   return {
     ['--fader-pct' as string]: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`,
@@ -93,10 +79,6 @@ export function SoundscapeView() {
   const [channelBursts, setChannelBursts] = useState<Partial<Record<SoundChannelId, number>>>({});
 
   const theme = useSettingsStore((state) => state.theme);
-  const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
-  const ambientStyle = useSettingsStore((state) => state.ambientStyle);
-  const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
-  const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
 
   const enabled = useSoundStore((state) => state.enabled);
   const masterVolume = useSoundStore((state) => state.masterVolume);
@@ -141,7 +123,7 @@ export function SoundscapeView() {
 
       </div>
 
-      {/* 主输出与动态背景控制栏 */}
+      {/* 主输出 */}
       <div className="space-y-3">
         <GlassCard className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex items-center gap-3.5 shrink-0 min-w-[136px]">
@@ -191,37 +173,6 @@ export function SoundscapeView() {
           </div>
         </GlassCard>
 
-        <details className="surface-card rounded-2xl p-4">
-          <summary className="cursor-pointer text-xs font-medium text-[var(--ink-1)]">
-            动态背景设置
-            <span className="ml-2 text-[11px] text-[var(--ink-3)]">
-              {ambientBackdrop === 'off'
-                ? '已关闭动态背景'
-                : ambientStyle === 'silk'
-                  ? '哑光丝绒 · 慢速流褶'
-                  : ambientStyle === 'mono-flow'
-                    ? '纯色慢流 · 同系呼吸'
-                    : '经典光晕 · 柔雾漫移'}
-            </span>
-          </summary>
-          <p className="mt-3 text-xs text-[var(--ink-2)]">丝绒与光晕随沉浸场景变色，纯色流以当前主题纯色做低对比度同系流动；关闭后仍可切换音效。</p>
-          <div className="mt-3 flex items-center gap-2 flex-wrap">
-            {ambientBackdrop !== 'off' && (
-              <SegmentedControl
-                size="sm"
-                options={STYLE_OPTIONS}
-                value={ambientStyle}
-                onChange={setAmbientStyle}
-              />
-            )}
-            <SegmentedControl
-              size="sm"
-              options={BACKDROP_OPTIONS}
-              value={ambientBackdrop}
-              onChange={setAmbientBackdrop}
-            />
-          </div>
-        </details>
       </div>
 
       {/* 8 套电影感整卡全铺丝绸流体场景卡片 */}

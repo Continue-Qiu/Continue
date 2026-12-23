@@ -15,6 +15,7 @@ import { CLOCK_FACES, SOUND_PROFILES, THEMES } from '@/domain/constants/presets'
 import type { SoundProfileId, SurfaceStyleId } from '@/domain/models/focus';
 import { ClockFacePreview } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { LayoutStudioSheet } from '@/features/focus/components/LayoutStudioSheet';
+import { DisplayPersonalization } from '@/features/settings/components/DisplayPersonalization';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { EXPERIENCE_PRESETS, UI_FONTS, type FontFamilyId } from '@/features/settings/preferences';
 import {
@@ -376,6 +377,8 @@ export function SettingsView() {
           ))}
         </select>
       </GlassCard>
+
+      <DisplayPersonalization />
 
       {/* 材质主题 */}
       <section className="space-y-3">

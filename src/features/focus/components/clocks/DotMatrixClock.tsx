@@ -23,7 +23,6 @@ export function DotMatrixClock({
   onAdjust,
 }: ClockFaceProps) {
   const isBreak = phase !== 'focus';
-  const isRunning = status === 'running';
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
 
@@ -99,7 +98,6 @@ export function DotMatrixClock({
                   r={dot.lit ? DOT_R : DOT_R * 0.65}
                   fill={fill}
                   opacity={dot.lit ? 1 : 0.32}
-                  className={dot.lit && dot.isColon && isRunning ? 'colon-blink' : undefined}
                 />
               );
             })}

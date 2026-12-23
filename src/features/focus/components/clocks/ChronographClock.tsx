@@ -192,10 +192,9 @@ export function ChronographClock({
             <span key={idx} className="inline-flex items-baseline">
               {idx > 0 && (
                 <span
-                  className={cn(
-                    'mx-[1px] text-[var(--ink-3)] font-extralight',
-                    isRunning && 'colon-blink',
-                  )}
+              className={cn(
+                'mx-[1px] text-[var(--ink-3)] font-extralight',
+              )}
                 >
                   :
                 </span>

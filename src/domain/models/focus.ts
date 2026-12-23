@@ -8,7 +8,10 @@ export type ThemeId = 'obsidian' | 'forest' | 'paper';
 
 export type AmbientBackdropMode = 'off' | 'subtle' | 'immersive';
 
-export type AmbientStyleId = 'silk' | 'glow' | 'mono-flow';
+export type AmbientStyleId = 'glow' | 'mono-flow';
+
+/** 背景来源：流动效果或与当前声景匹配的实景视频 */
+export type AmbientSourceId = 'flow' | 'video';
 
 /** 全局界面材质风格：默认哑光 / 液态玻璃 */
 export type SurfaceStyleId = 'default' | 'glass';
