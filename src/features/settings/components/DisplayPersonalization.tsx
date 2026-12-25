@@ -27,7 +27,7 @@ const BACKDROP_OPTIONS: Array<{ id: AmbientBackdropMode; label: string }> = [
 ];
 
 const STYLE_OPTIONS: Array<{ id: AmbientStyleId; label: string }> = [
-  { id: 'glow', label: '光晕' },
+  { id: 'glow', label: '沉浸流光' },
   { id: 'mono-flow', label: '纯色流' },
 ];
 
@@ -37,7 +37,7 @@ const SOURCE_OPTIONS: Array<{ id: AmbientSourceId; label: string }> = [
 ];
 
 const BACKDROP_LABELS: Record<AmbientStyleId, string> = {
-  glow: '柔雾光晕',
+  glow: '沉浸流光',
   'mono-flow': '纯色慢流',
 };
 
@@ -249,7 +249,7 @@ export function DisplayPersonalization() {
             <div className="mt-0.5 text-[11px] leading-relaxed text-[var(--ink-3)]">
               {ambientSource === 'video' && currentVideo
                 ? `当前片段：${currentVideo.title} · Mixkit 免费素材`
-                : '流动效果：光晕或纯色慢流；实景视频会随所选声景自动切换'}
+                : '默认与当前沉浸场景保持完全一致的流动效果'}
             </div>
           </div>
           <SegmentedControl<AmbientSourceId>
@@ -265,7 +265,7 @@ export function DisplayPersonalization() {
           <div>
             <div className="text-xs font-medium text-[var(--ink-1)]">背景风格</div>
             <div className="mt-0.5 text-[11px] text-[var(--ink-3)]">
-              光晕或纯色慢流；切换至实景视频时保留此偏好
+              同步当前声景流光，或切换极简纯色慢流
             </div>
           </div>
           <SegmentedControl<AmbientStyleId>

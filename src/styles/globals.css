@@ -879,8 +879,8 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 }
 
 .dial-landscape {
-  width: clamp(192px, 68dvh, 276px);
-  height: clamp(192px, 68dvh, 276px);
+  width: clamp(220px, 76dvh, 320px);
+  height: clamp(220px, 76dvh, 320px);
 }
 
 .fader-hit-wrap {
@@ -922,6 +922,7 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   .clock-swap,
   .flap-top-anim,
   .flap-bottom-anim,
+  .nav-tab-btn[data-active='true'] .nav-tab-icon,
   .start-ripple {
     animation: none;
   }
@@ -1202,6 +1203,36 @@ input[type="range"].tactile-fader::-moz-range-thumb {
     0 3px 10px rgba(28, 27, 24, 0.09);
 }
 
+/* 导航栏按钮点击回弹与激活态动效（零闪烁、纯合成层微动效） */
+.nav-tab-btn {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nav-tab-btn .nav-tab-icon {
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.nav-tab-btn:active .nav-tab-icon {
+  transform: scale(0.84);
+}
+
+.nav-tab-btn[data-active='true'] .nav-tab-icon {
+  animation: nav-icon-select 0.28s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes nav-icon-select {
+  0% {
+    transform: scale(0.88);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 /* ============================================================
  * 欠阻尼物理弹簧回弹（Overshoot Rebound）与图标微动效系统
  * ============================================================ */
@@ -1428,7 +1459,7 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   display: none;
 }
 
-/* 横屏设备与宽屏桌面端：单行超大数字铺满视觉中心 */
+/* 横屏设备与宽屏桌面端：单行超大数字铺满视觉中心（显著放大 Android 横屏可读面积） */
 @media (orientation: landscape), ((pointer: fine) and (min-width: 1025px)) {
   .standby-stage:not([data-force-stack='true']) .standby-stack-portrait {
     display: none;
@@ -1438,14 +1469,14 @@ input[type="range"].tactile-fader::-moz-range-thumb {
     display: inline-flex;
     align-items: baseline;
     justify-content: center;
-    line-height: 0.88;
-    font-size: clamp(68px, min(22vw, 35dvh), 256px);
-    font-size: clamp(68px, min(25cqw, 35dvh), 256px);
+    line-height: 0.86;
+    font-size: clamp(96px, min(28vw, 56dvh), 320px);
+    font-size: clamp(96px, min(29cqw, 56dvh), 320px);
   }
 
   .standby-stage:not([data-force-stack='true']) .standby-row-landscape[data-long='true'] {
-    font-size: clamp(50px, min(14.5vw, 30dvh), 184px);
-    font-size: clamp(50px, min(16cqw, 30dvh), 184px);
+    font-size: clamp(68px, min(18vw, 46dvh), 220px);
+    font-size: clamp(68px, min(18.5cqw, 46dvh), 220px);
   }
 }
 
@@ -1457,5 +1488,5 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
-  font-size: clamp(56px, 24dvh, 112px);
+  font-size: clamp(88px, 42dvh, 180px);
 }

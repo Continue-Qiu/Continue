@@ -79,6 +79,11 @@ export function SoundscapeView() {
   const [channelBursts, setChannelBursts] = useState<Partial<Record<SoundChannelId, number>>>({});
 
   const theme = useSettingsStore((state) => state.theme);
+  const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
+  const ambientStyle = useSettingsStore((state) => state.ambientStyle);
+  const ambientSource = useSettingsStore((state) => state.ambientSource);
+  const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
+  const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
 
   const enabled = useSoundStore((state) => state.enabled);
   const masterVolume = useSoundStore((state) => state.masterVolume);
@@ -190,6 +195,10 @@ export function SoundscapeView() {
                 aria-pressed={active}
                 onClick={() => {
                   triggerTactile('press');
+                  if (ambientSource !== 'video') {
+                    if (ambientBackdrop === 'off') setAmbientBackdrop('immersive');
+                    if (ambientStyle !== 'glow') setAmbientStyle('glow');
+                  }
                   void applyPreset(preset.id);
                 }}
                 className={cn(

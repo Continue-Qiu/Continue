@@ -1,43 +1,40 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { getSceneVideo } from '@/domain/constants/sceneVideos';
 import type {
   AmbientBackdropMode,
   ThemeId,
   TimerPhase,
 } from '@/domain/models/focus';
-import type { SoundTempo } from '@/domain/models/soundscape';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
+import {
+  hashSilkSeed,
+  resolveSilkStops,
+} from '@/features/soundscape/constants/silkPalettes';
+import {
+  SILK_GRID_H,
+  SILK_GRID_W,
+  SILK_PIXEL_COUNT,
+  SILK_TEMPO_SPEED,
+  buildSilkLuts,
+  renderSilkFrame,
+} from '@/features/soundscape/constants/silkRenderer';
 import { getActiveSoundScene, useSoundStore } from '@/features/soundscape/store/useSoundStore';
 
-/**
- * 光晕引擎的节奏基准（秒）。相较旧版明显加快，让呼吸与漂移在默认 1.0× 下清晰可见。
- */
-const GLOW_TEMPO_DURATION: Record<SoundTempo, [string, string, string]> = {
-  slow: ['18s', '23s', '16s'],
-  tide: ['15s', '20s', '14s'],
-  glide: ['13s', '17s', '12s'],
-  flicker: ['10s', '13s', '9s'],
-};
-
-/** 纯色流的三层基础周期（秒），同样在默认 1.0× 下即可辨认出流动方向。 */
+/** 纯色流的三层基础周期（秒） */
 const MONO_FLOW_BASE_SECONDS = [13, 18, 15] as const;
 
-function scaledDuration(base: string, factor: number, ambientSpeed: number): string {
-  return `${((Number.parseFloat(base) * factor) / ambientSpeed).toFixed(2)}s`;
-}
+const FRAME_INTERVAL_MS = 32;
 
 /**
- * 风格一：柔雾光晕（三层有机漂移径向光场）。
- * 幅度、亮度与基准速度均已加强；用户流速设置继续作为统一倍率。
+ * 场景流动背景（与「声景 → 沉浸场景」使用同一套域扭曲流动算法与调色板）
  */
-function GlowBackdrop({
+function SceneFlowBackdrop({
   mode,
   theme,
   activePresetId,
   ambientSpeed,
   timerRunning,
-  phase,
 }: {
   mode: Exclude<AmbientBackdropMode, 'off'>;
   theme: ThemeId;
@@ -46,55 +43,105 @@ function GlowBackdrop({
   timerRunning: boolean;
   phase: TimerPhase;
 }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const scene = getActiveSoundScene(activePresetId);
   const isLight = theme === 'paper';
-  const [c1, c2, c3] = isLight ? scene.palette.light : scene.palette.dark;
-  const [d1, d2, d3] = GLOW_TEMPO_DURATION[scene.palette.tempo];
-  const runningFactor = timerRunning ? 1.12 : 1;
+  const stops = resolveSilkStops(scene, isLight);
+  const seeds = hashSilkSeed(scene.id);
+  const baseSpeed = SILK_TEMPO_SPEED[scene.palette.tempo] * ambientSpeed;
+  const speed = timerRunning ? baseSpeed * 0.72 : baseSpeed * 0.88;
 
-  const baseOpacity =
-    mode === 'subtle' ? (isLight ? 0.6 : 0.58) : isLight ? 0.94 : 0.92;
-  const focusBoost = phase !== 'focus' ? 0.04 : 0;
+  const stateRef = useRef({ stops, seeds, speed, phaseTime: 2.2, lastSec: null as number | null });
+  stateRef.current.stops = stops;
+  stateRef.current.seeds = seeds;
+  stateRef.current.speed = speed;
+
+  const buffersRef = useRef<{
+    imageData: ImageData | null;
+    ru: Float32Array;
+    rv: Float32Array;
+    angle: number;
+  }>({
+    imageData: null,
+    ru: new Float32Array(SILK_PIXEL_COUNT),
+    rv: new Float32Array(SILK_PIXEL_COUNT),
+    angle: Number.NaN,
+  });
+
+  const paintStep = (nowSec: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+
+    const st = stateRef.current;
+    const buf = buffersRef.current;
+    if (st.lastSec !== null) {
+      const dt = Math.min(0.15, Math.max(0, nowSec - st.lastSec));
+      st.phaseTime += dt * st.speed;
+    }
+    st.lastSec = nowSec;
+
+    if (!buf.imageData) {
+      buf.imageData = ctx.createImageData(SILK_GRID_W, SILK_GRID_H);
+    }
+    if (buf.angle !== st.stops.angle) {
+      buf.angle = st.stops.angle;
+      buildSilkLuts(st.stops.angle, buf.ru, buf.rv, 1.24);
+    }
+
+    renderSilkFrame(buf.imageData.data, buf.ru, buf.rv, st.stops, st.seeds, st.phaseTime);
+    ctx.putImageData(buf.imageData, 0, 0);
+  };
+
+  useLayoutEffect(() => {
+    paintStep(performance.now() * 0.001);
+  }, [activePresetId, theme, mode]);
+
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      paintStep(performance.now() * 0.001);
+      return;
+    }
+
+    let raf: number | null = null;
+    let lastMs = 0;
+    const loop = (nowMs: number) => {
+      raf = window.requestAnimationFrame(loop);
+      if (document.hidden) return;
+      if (nowMs - lastMs < FRAME_INTERVAL_MS) return;
+      lastMs = nowMs;
+      paintStep(nowMs * 0.001);
+    };
+    raf = window.requestAnimationFrame(loop);
+    return () => {
+      if (raf !== null) window.cancelAnimationFrame(raf);
+    };
+  }, [activePresetId]);
+
+  const stageOpacity = mode === 'subtle' ? (isLight ? 0.56 : 0.52) : 1;
+  const fallbackBg = `rgb(${stops.primary[0]}, ${stops.primary[1]}, ${stops.primary[2]})`;
 
   return (
     <div
-      className="ambient-stage ambient-stage-glow"
+      className="ambient-stage"
       data-flow-speed={ambientSpeed}
+      style={{ backgroundColor: fallbackBg, opacity: stageOpacity }}
       aria-hidden="true"
-      style={{ opacity: Math.min(1, baseOpacity + focusBoost) }}
     >
-      <div
-        className="ambient-blob ambient-drift-a"
-        style={{
-          background: `radial-gradient(circle, ${c1} 0%, transparent 68%)`,
-          animationDuration: scaledDuration(d1, runningFactor, ambientSpeed),
-        }}
-      />
-      <div
-        className="ambient-blob ambient-drift-b"
-        style={{
-          background: `radial-gradient(circle, ${c2} 0%, transparent 70%)`,
-          animationDuration: scaledDuration(d2, runningFactor, ambientSpeed),
-        }}
-      />
-      <div
-        className="ambient-blob ambient-drift-c"
-        style={{
-          background: `radial-gradient(circle, ${c3} 0%, transparent 68%)`,
-          animationDuration: scaledDuration(d3, runningFactor, ambientSpeed),
-        }}
-      />
-      <div
-        className="ambient-blob ambient-drift-break"
-        style={{
-          background: `radial-gradient(circle, var(--accent-break) 0%, transparent 66%)`,
-          opacity: phase !== 'focus' ? (isLight ? 0.22 : 0.18) : 0,
-        }}
+      <canvas
+        ref={canvasRef}
+        width={SILK_GRID_W}
+        height={SILK_GRID_H}
+        className="ambient-silk-canvas"
       />
       <div
         className="ambient-vignette"
         style={{
-          opacity: timerRunning ? (isLight ? 0.26 : 0.4) : isLight ? 0.08 : 0.16,
+          opacity: timerRunning ? (isLight ? 0.24 : 0.36) : isLight ? 0.12 : 0.2,
         }}
       />
     </div>
@@ -102,7 +149,7 @@ function GlowBackdrop({
 }
 
 /**
- * 风格二：纯色同系流动（纯 CSS GPU 合成，仅使用 transform 与 opacity）。
+ * 纯色同系流动（纯 CSS GPU 合成，仅使用 transform 与 opacity）
  */
 function MonoFlowBackdrop({
   mode,
@@ -146,8 +193,7 @@ function MonoFlowBackdrop({
 }
 
 /**
- * 风格三：真实场景短片。每个声景对应一段本地静音视频，海报图先呈现首帧。
- * 流速倍率同时映射到 playbackRate，切换声景时由外层过渡先淡出再显现。
+ * 真实场景短片：每个声景对应一段本地静音视频，海报图先呈现首帧。
  */
 function VideoBackdrop({
   mode,
@@ -262,8 +308,8 @@ export function AmbientCanvas() {
           phase={phase}
         />
       ) : activeEngine === 'glow' ? (
-        <GlowBackdrop
-          key={`glow-${activePresetId}`}
+        <SceneFlowBackdrop
+          key={`flow-${activePresetId}`}
           mode={mode}
           theme={theme}
           activePresetId={activePresetId}

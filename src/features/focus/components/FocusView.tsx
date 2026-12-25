@@ -47,16 +47,16 @@ function resolveStagePadding(
 ): { top: string; bottom: string } {
   if (effectiveNav === 'bottom') {
     return formFactor === 'tablet' || formFactor === 'desktop'
-      ? { top: '60px', bottom: '98px' }
-      : { top: '54px', bottom: '90px' };
+      ? { top: '24px', bottom: '92px' }
+      : { top: '20px', bottom: '86px' };
   }
   if (effectiveNav === 'top') {
-    return { top: '68px', bottom: '32px' };
+    return { top: '62px', bottom: '28px' };
   }
   if (formFactor === 'phone-landscape') {
-    return { top: '12px', bottom: '12px' };
+    return { top: '6px', bottom: '6px' };
   }
-  return { top: '26px', bottom: '32px' };
+  return { top: '20px', bottom: '24px' };
 }
 
 interface DockButtonProps {
@@ -650,13 +650,15 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
         className="relative flex-1 flex flex-col items-center justify-between h-full min-h-full px-4"
         style={{ paddingTop: padding.top, paddingBottom: padding.bottom }}
       >
-        <div className={cn('shrink-0 w-full', isLandscapePhone ? 'h-4' : 'h-8')} />
+        {!(isLandscapePhone && clockFace === 'standby') && (
+          <div className={cn('shrink-0 w-full', isLandscapePhone ? 'h-2' : 'h-6')} />
+        )}
 
         {/* 中央：主视觉钟表（零文字、零进度条、零多余圆点） */}
         <div
           className={cn(
             'relative flex-1 min-h-0 w-full flex items-center justify-center',
-            isLandscapePhone ? 'py-0.5' : 'py-2 sm:py-4',
+            isLandscapePhone ? 'py-0' : 'py-1 sm:py-3',
           )}
         >
           {clock(false)}

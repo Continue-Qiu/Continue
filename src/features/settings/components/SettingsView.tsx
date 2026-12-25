@@ -348,11 +348,12 @@ export function SettingsView() {
         await launchLatestInstall(release);
         return;
       }
-      if (release.apkUrl) {
-        await launchLatestInstall(release);
-        return;
-      }
-      setUpdateState({ phase: 'ready', release, hasNewer });
+      setUpdateState({
+        phase: 'ready',
+        release,
+        hasNewer,
+        hint: hasNewer ? undefined : '当前已是最新版本，无需重新下载安装。',
+      });
     } catch {
       setUpdateState({
         phase: 'error',
@@ -855,16 +856,18 @@ export function SettingsView() {
               <div className="flex flex-wrap gap-2">
                 {updateState.release.apkUrl && (
                   <Button
-                    variant="primary"
+                    variant={updateState.hasNewer ? 'primary' : 'secondary'}
                     className="flex-1"
                     onClick={() => void launchLatestInstall(updateState.release)}
                   >
                     <Download className="h-3.5 w-3.5" />
-                    立即安装 {updateState.release.tagName}
+                    {updateState.hasNewer
+                      ? `立即安装 ${updateState.release.tagName}`
+                      : `重新安装 ${updateState.release.tagName}`}
                   </Button>
                 )}
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   onClick={() =>
                     window.open(updateState.release.htmlUrl || RELEASES_LATEST_PAGE, '_blank', 'noopener,noreferrer')
                   }
