@@ -161,8 +161,8 @@ export function ChronographClock({
           className={cn(
             'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] flex items-baseline',
             compact
-              ? 'text-[clamp(36px,11dvh,48px)]'
-              : 'text-[clamp(42px,min(12vw,8dvh),62px)]',
+              ? 'text-[clamp(24px,calc(11dvh*var(--clock-digit-scale,1)),62px)]'
+              : 'text-[clamp(28px,calc(min(12vw,8dvh)*var(--clock-digit-scale,1)),76px)]',
           )}
         >
           {timeParts.map((part, idx) => (

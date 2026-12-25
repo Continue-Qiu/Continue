@@ -30,10 +30,10 @@ export function FocusHeatmap({ cells, onInspect }: FocusHeatmapProps) {
         onInspect?.(null);
       }}
     >
-      <div className="overflow-x-auto pb-1">
-        <div className="inline-flex gap-[5px] min-w-max">
+      <div className="overflow-x-auto pb-1 flex justify-start sm:justify-center">
+        <div className="inline-flex gap-[5px] sm:gap-[7px] min-w-max">
           {weeks.map((week, wIndex) => (
-            <div key={wIndex} className="flex flex-col gap-[5px]">
+            <div key={wIndex} className="flex flex-col gap-[5px] sm:gap-[7px]">
               {week.map((cell) => {
                 const selected = activeKey === cell.dateKey;
                 return (
@@ -50,7 +50,7 @@ export function FocusHeatmap({ cells, onInspect }: FocusHeatmapProps) {
                     }}
                     aria-label={`${cell.dateKey} ${cell.minutes} 分钟`}
                     className={cn(
-                      'h-3.5 w-3.5 sm:h-4 sm:w-4 rounded-[3px] cursor-pointer transition-transform',
+                      'h-3.5 w-3.5 sm:h-[17px] sm:w-[17px] rounded-[3px] sm:rounded-[4px] cursor-pointer transition-transform',
                       selected && 'scale-110 ring-1 ring-[var(--ink-1)]',
                     )}
                     style={{ backgroundColor: LEVEL_COLOR[cell.level] }}

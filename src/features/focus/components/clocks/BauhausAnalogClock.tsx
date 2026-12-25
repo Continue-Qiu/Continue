@@ -5,6 +5,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from 'react';
 import type { ClockFaceProps } from '@/features/focus/components/clocks/types';
+import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
 
@@ -44,6 +45,8 @@ export function BauhausAnalogClock({
   const dialRef = useRef<HTMLDivElement | null>(null);
   const lastMinuteRef = useRef<number>(Math.round(durationMs / 60_000));
   const [dragging, setDragging] = useState(false);
+  const digitScale = useSettingsStore((state) => state.clockDigitScale);
+  const readoutFontSize = Math.round(22 * Math.max(0.72, Math.min(1.36, digitScale)));
 
   const isBreak = phase !== 'focus';
   const canDial = status === 'idle' && !isStopwatch && Boolean(onSetMinutes);
@@ -164,7 +167,7 @@ export function BauhausAnalogClock({
           y={250}
           textAnchor="middle"
           fill="var(--ink-1)"
-          fontSize="22"
+          fontSize={readoutFontSize}
           fontWeight="400"
           style={{ fontVariantNumeric: 'tabular-nums' }}
         >

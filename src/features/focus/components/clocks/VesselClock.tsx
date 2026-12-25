@@ -99,7 +99,9 @@ export function VesselClock({
             <div
               className={cn(
                 'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] flex items-baseline',
-                compact ? 'text-[38px]' : 'text-[46px] sm:text-[52px]',
+                compact
+                  ? 'text-[clamp(26px,calc(38px*var(--clock-digit-scale,1)),52px)]'
+                  : 'text-[clamp(30px,calc(clamp(46px,5.2vw,52px)*var(--clock-digit-scale,1)),68px)]',
               )}
             >
               {timeParts.map((part, idx) => (

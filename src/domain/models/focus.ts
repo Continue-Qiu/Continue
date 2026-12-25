@@ -8,7 +8,7 @@ export type ThemeId = 'obsidian' | 'forest' | 'paper';
 
 export type AmbientBackdropMode = 'off' | 'subtle' | 'immersive';
 
-export type AmbientStyleId = 'glow' | 'mono-flow';
+export type AmbientStyleId = 'glow';
 
 /** 背景来源：流动效果或与当前声景匹配的实景视频 */
 export type AmbientSourceId = 'flow' | 'video';

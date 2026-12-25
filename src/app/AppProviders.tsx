@@ -25,6 +25,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const glassBlur = useSettingsStore((state) => state.glassBlur);
   const accentPreset = useSettingsStore((state) => state.accentPreset);
   const clockScale = useSettingsStore((state) => state.clockScale);
+  const clockDigitScale = useSettingsStore((state) => state.clockDigitScale);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -39,11 +40,6 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-surface', surfaceStyle);
-  }, [surfaceStyle]);
-
-  useEffect(() => {
-    const root = document.documentElement;
     root.setAttribute('data-theme', theme);
     const meta = THEMES.find((item) => item.id === theme);
     if (meta) {
@@ -55,20 +51,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-surface', surfaceStyle);
-  }, [surfaceStyle]);
-
-  useEffect(() => {
-    const root = document.documentElement;
     root.style.setProperty('--glass-opacity', String(glassOpacity));
     root.style.setProperty('--glass-blur', `${glassBlur}px`);
     root.style.setProperty('--clock-scale', String(clockScale));
-  }, [glassOpacity, glassBlur, clockScale]);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute('data-surface', surfaceStyle);
-  }, [surfaceStyle]);
+    root.style.setProperty('--clock-digit-scale', String(clockDigitScale));
+  }, [glassOpacity, glassBlur, clockScale, clockDigitScale]);
 
   useEffect(() => {
     const root = document.documentElement;

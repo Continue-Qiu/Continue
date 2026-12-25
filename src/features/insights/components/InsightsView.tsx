@@ -91,10 +91,10 @@ export function InsightsView() {
   ];
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="app-page-container space-y-6 sm:space-y-7">
+      <header className="app-page-header">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
+          <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-tight text-[var(--ink-1)]">
             洞察
           </h1>
           <p className="text-xs text-[var(--ink-3)] mt-1">所有统计均在设备本地实时计算。</p>
@@ -105,10 +105,10 @@ export function InsightsView() {
             载入 14 天示例数据
           </Button>
         )}
-      </div>
+      </header>
 
-      {/* 4 张液态玻璃指标卡片（带图标微动效与弹性按压反馈） */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+      {/* 4 张液态玻璃指标卡片（移动端 / 窄平板 2×2，宽屏 4 列均衡排布） */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {statCards.map((card, idx) => {
           const Icon = card.icon;
           return (
@@ -141,9 +141,9 @@ export function InsightsView() {
         })}
       </div>
 
-      {/* 图表区 */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <GlassCard className="lg:col-span-3">
+      {/* 图表区：12 栏精密对称双卡片 */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <GlassCard className="lg:col-span-7 flex flex-col justify-between h-full">
           <div className="flex items-center justify-between gap-3 mb-2">
             <h2 className="text-sm font-medium text-[var(--ink-1)]">7 日分布</h2>
             <span className="text-[11px] text-[var(--ink-2)] tabular-nums">
@@ -155,14 +155,14 @@ export function InsightsView() {
           <WeeklyBarChart data={summary.dailySeries} onInspect={setInspectedDay} />
         </GlassCard>
 
-        <GlassCard className="lg:col-span-2">
+        <GlassCard className="lg:col-span-5 flex flex-col h-full">
           <h2 className="text-sm font-medium text-[var(--ink-1)] mb-4">分类占比</h2>
           {summary.tagStats.length === 0 ? (
-            <div className="h-36 flex items-center justify-center text-xs text-[var(--ink-3)]">
+            <div className="flex-1 min-h-36 flex items-center justify-center text-xs text-[var(--ink-3)]">
               暂无记录
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 my-auto">
               {summary.tagStats.map((tag) => (
                 <div key={tag.tagId} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">

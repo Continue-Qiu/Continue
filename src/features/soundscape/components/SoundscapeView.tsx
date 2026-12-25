@@ -1,6 +1,7 @@
 import {
   AudioLines,
   Check,
+  ChevronDown,
   CloudLightning,
   CloudRain,
   Coffee,
@@ -80,10 +81,8 @@ export function SoundscapeView() {
 
   const theme = useSettingsStore((state) => state.theme);
   const ambientBackdrop = useSettingsStore((state) => state.ambientBackdrop);
-  const ambientStyle = useSettingsStore((state) => state.ambientStyle);
   const ambientSource = useSettingsStore((state) => state.ambientSource);
   const setAmbientBackdrop = useSettingsStore((state) => state.setAmbientBackdrop);
-  const setAmbientStyle = useSettingsStore((state) => state.setAmbientStyle);
 
   const enabled = useSoundStore((state) => state.enabled);
   const masterVolume = useSoundStore((state) => state.masterVolume);
@@ -114,11 +113,14 @@ export function SoundscapeView() {
     }
   };
 
+  const activeChannelsCount = SOUND_CHANNELS.filter((c) => levels[c.id] > 0.01).length;
+  const currentPresetName = SOUND_PRESETS.find((p) => p.id === activePresetId)?.name ?? '自定义声场';
+
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6">
-      <div>
+    <div className="app-page-container space-y-6 sm:space-y-7">
+      <header className="app-page-header">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
+          <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-tight text-[var(--ink-1)]">
             声景与氛围
           </h1>
           <p className="text-xs text-[var(--ink-3)] mt-1">
@@ -126,66 +128,73 @@ export function SoundscapeView() {
           </p>
         </div>
 
-      </div>
+        <div className="inline-flex items-center gap-2 rounded-full surface-well px-3 py-1.5 text-[11px] font-medium text-[var(--ink-2)]">
+          <span
+            className={cn(
+              'h-2 w-2 rounded-full',
+              enabled ? 'bg-[var(--accent-break)] shadow-[0_0_8px_var(--accent-break)]' : 'bg-[var(--ink-3)]/45',
+            )}
+          />
+          <span>{enabled ? `${currentPresetName} · ${activeChannelsCount} 轨` : '静音待机'}</span>
+        </div>
+      </header>
 
       {/* 主输出 */}
-      <div className="space-y-3">
-        <GlassCard className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="flex items-center gap-3.5 shrink-0 min-w-[136px]">
-            <button
-              type="button"
-              onClick={() => {
-                setPowerBurst((n) => n + 1);
-                triggerTactile('toggle');
-                void toggleEnabled();
-              }}
-              aria-label={pendingPresetId ? '停止声景切换并静音' : enabled ? '静音主输出' : '开启主输出'}
-              className="group h-10 w-10 rounded-2xl surface-panel flex items-end justify-center gap-[3px] pb-2.5 cursor-pointer transition-transform active:scale-90"
-            >
-              {[0, 1, 2, 3].map((idx) => (
-                <span
-                  key={`${powerBurst}-${idx}`}
-                  className={cn(
-                    'w-[2.5px] rounded-full transition-colors',
-                    enabled
-                      ? 'h-4 bg-[var(--accent-break)] animate-level'
-                      : 'h-1.5 bg-[var(--ink-3)]/50',
-                  )}
-                  style={{ animationDelay: `${idx * 0.17}s` }}
-                />
-              ))}
-            </button>
-            <div>
-              <div className="text-xs font-medium text-[var(--ink-1)]">主空间输出</div>
-              <div className="text-[11px] text-[var(--ink-3)] tabular-nums mt-0.5">
-                {pendingPresetId ? '正在切换声景…' : enabled ? `${Math.round(masterVolume * 100)}% · 立体声混响` : '静音待机'}
-              </div>
+      <GlassCard className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex items-center gap-3.5 shrink-0 min-w-[148px]">
+          <button
+            type="button"
+            onClick={() => {
+              setPowerBurst((n) => n + 1);
+              triggerTactile('toggle');
+              void toggleEnabled();
+            }}
+            aria-label={pendingPresetId ? '停止声景切换并静音' : enabled ? '静音主输出' : '开启主输出'}
+            className="group h-10 w-10 rounded-2xl surface-panel flex items-end justify-center gap-[3px] pb-2.5 cursor-pointer transition-transform active:scale-90"
+          >
+            {[0, 1, 2, 3].map((idx) => (
+              <span
+                key={`${powerBurst}-${idx}`}
+                className={cn(
+                  'w-[2.5px] rounded-full transition-colors',
+                  enabled
+                    ? 'h-4 bg-[var(--accent-break)] animate-level'
+                    : 'h-1.5 bg-[var(--ink-3)]/50',
+                )}
+                style={{ animationDelay: `${idx * 0.17}s` }}
+              />
+            ))}
+          </button>
+          <div>
+            <div className="text-xs font-medium text-[var(--ink-1)]">主空间输出</div>
+            <div className="text-[11px] text-[var(--ink-3)] tabular-nums mt-0.5">
+              {pendingPresetId ? '正在切换声景…' : enabled ? `${Math.round(masterVolume * 100)}% · 立体声混响` : '静音待机'}
             </div>
           </div>
+        </div>
 
-          <div className="flex-1 fader-hit-wrap">
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={masterVolume}
-              onChange={(event) => setMasterVolume(Number(event.target.value))}
-              aria-label="主音量"
-              className="tactile-fader"
-              style={faderStyle(masterVolume, enabled ? 'var(--accent-break)' : 'var(--ink-3)')}
-            />
-          </div>
-        </GlassCard>
-
-      </div>
+        <div className="flex-1 fader-hit-wrap">
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={masterVolume}
+            onChange={(event) => setMasterVolume(Number(event.target.value))}
+            aria-label="主音量"
+            className="tactile-fader"
+            style={faderStyle(masterVolume, enabled ? 'var(--accent-break)' : 'var(--ink-3)')}
+          />
+        </div>
+      </GlassCard>
 
       {/* 8 套电影感整卡全铺丝绸流体场景卡片 */}
       <section className="space-y-3">
-        <div className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)] px-0.5">
-          沉浸场景 · {SOUND_PRESETS.length}
+        <div className="flex items-center justify-between px-0.5">
+          <span className="app-section-eyebrow">沉浸场景</span>
+          <span className="text-[11px] text-[var(--ink-3)] tabular-nums">{SOUND_PRESETS.length} 套</span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           {SOUND_PRESETS.map((preset) => {
             const active = activePresetId === preset.id;
             return (
@@ -197,12 +206,11 @@ export function SoundscapeView() {
                   triggerTactile('press');
                   if (ambientSource !== 'video') {
                     if (ambientBackdrop === 'off') setAmbientBackdrop('immersive');
-                    if (ambientStyle !== 'glow') setAmbientStyle('glow');
                   }
                   void applyPreset(preset.id);
                 }}
                 className={cn(
-                  'group relative h-[150px] sm:h-[168px] rounded-[22px] overflow-hidden border text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.96]',
+                  'group relative h-[144px] sm:h-[158px] lg:h-[164px] rounded-[20px] overflow-hidden border text-left cursor-pointer transition-all duration-300 hover:-translate-y-0.5 active:scale-[0.96]',
                   active
                     ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/50 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.58)]'
                     : 'border-white/14 hover:border-white/26 shadow-[0_12px_28px_-14px_rgba(0,0,0,0.45)]',
@@ -292,11 +300,25 @@ export function SoundscapeView() {
       </section>
 
       {/* 10 轨立体声通道混音（带动态呼吸图标与弹簧按压回弹） */}
-      <details className="surface-card rounded-2xl p-4">
-        <summary className="cursor-pointer text-xs font-medium tracking-wider text-[var(--ink-1)]">
-          空间轨道混音 · {SOUND_CHANNELS.length} 轨
+      <details className="group surface-card rounded-[22px]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] px-5 py-4 [&::-webkit-details-marker]:hidden">
+          <div>
+            <span className="text-sm font-semibold text-[var(--ink-1)]">空间轨道混音</span>
+            <span className="ml-2 text-xs text-[var(--ink-3)] tabular-nums">
+              {SOUND_CHANNELS.length} 轨独立合成器
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full surface-well px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-2)] tabular-nums">
+              {activeChannelsCount} 轨激活
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className="h-4 w-4 text-[var(--ink-3)] transition-transform group-open:rotate-180"
+            />
+          </div>
         </summary>
-        <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="border-t border-[var(--hairline)] p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-3">
           {SOUND_CHANNELS.map((channel) => {
             const Icon = CHANNEL_ICON[channel.id];
             const level = levels[channel.id];

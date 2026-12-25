@@ -73,13 +73,13 @@ describe('settings experience and typography', () => {
     expect(new Set(Object.values(UI_FONTS).map(({ stack }) => stack)).size).toBe(5);
   });
 
-  it('applies standby preset with mono-flow backdrop and StandBy clock face', () => {
+  it('applies standby preset with glow backdrop and StandBy clock face', () => {
     get().setAmbientBackdrop('off');
     get().applyExperiencePreset('standby');
     expect(get()).toMatchObject({
       experiencePreset: 'standby',
       clockFace: 'standby',
-      ambientStyle: 'mono-flow',
+      ambientStyle: 'glow',
       ambientBackdrop: 'immersive',
       showQuickAdjust: false,
       showFocusDock: true,
@@ -92,7 +92,7 @@ describe('settings experience and typography', () => {
     expect(get()).toMatchObject({
       experiencePreset: 'standby',
       clockFace: 'standby',
-      ambientStyle: 'mono-flow',
+      ambientStyle: 'glow',
     });
 
     get().applyExperiencePreset('default');
@@ -108,10 +108,11 @@ describe('settings experience and typography', () => {
     const markup = renderToStaticMarkup(createElement(SettingsView));
     expect(markup.match(/<details\b[^>]*>/g)).toHaveLength(6);
     expect(markup).not.toMatch(/<details\b[^>]*\bopen\s*=/);
-    expect(markup).not.toMatch(/动态背景风格|动态背景浓度/);
+    expect(markup).not.toMatch(/动态背景风格|动态背景浓度|纯色流/);
     expect(markup).toContain('全局字体');
     expect(markup).toContain('雅致宋体');
     expect(markup).toContain('待机巨幕数字');
+    expect(markup).toContain('数字大小');
     expect(markup).toContain('背景流速');
     expect(markup).toContain('数字样式');
     expect(markup).toContain('数字颜色');

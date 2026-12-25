@@ -21,8 +21,10 @@ import type {
 } from '@/domain/models/focus';
 import {
   CLOCK_DIGIT_CUSTOM_COLOR_DEFAULT,
+  CLOCK_DIGIT_SCALE_DEFAULT,
   sanitizeAmbientSpeed,
   sanitizeClockDigitColor,
+  sanitizeClockDigitScale,
   sanitizeClockDigitStyle,
   sanitizeClockHexColor,
   sanitizeFontFamily,
@@ -55,8 +57,8 @@ const VALID_DOCK_IDS = new Set<DockItemId>(DOCK_ITEM_CATALOG.map((item) => item.
 const VALID_CLOCK_IDS = new Set<ClockFaceId>(CLOCK_FACES.map((item) => item.id));
 const VALID_ACCENT_CHOICES = new Set<string>(['theme', ...ACCENT_PRESETS.map((item) => item.id)]);
 
-function sanitizeAmbientStyle(input: unknown, fallback: AmbientStyleId): AmbientStyleId {
-  return input === 'glow' || input === 'mono-flow' ? input : fallback;
+function sanitizeAmbientStyle(_input: unknown, _fallback: AmbientStyleId): AmbientStyleId {
+  return 'glow';
 }
 
 function sanitizeAmbientSource(input: unknown, fallback: AmbientSourceId): AmbientSourceId {
@@ -99,6 +101,7 @@ export interface PersistedSettings extends ExperienceLayout {
   ambientSpeed: number;
   soundProfile: SoundProfileId;
   fontFamily: FontFamilyId;
+  clockDigitScale: number;
   clockDigitStyle: ClockDigitStyleId;
   clockDigitColor: ClockDigitColorId;
   clockDigitCustomColor: string;
@@ -124,6 +127,7 @@ export interface SettingsState extends PersistedSettings {
   setAmbientStyle: (style: AmbientStyleId) => void;
   setAmbientSource: (source: AmbientSourceId) => void;
   setAmbientSpeed: (speed: number) => void;
+  setClockDigitScale: (scale: number) => void;
   setClockDigitStyle: (style: ClockDigitStyleId) => void;
   setClockDigitColor: (color: ClockDigitColorId) => void;
   setClockDigitCustomColor: (hex: string) => void;
@@ -224,11 +228,9 @@ function readExperience(input: Partial<PersistedSettings>, fallback: PersistedSe
   const keepCustom = explicitPreset === 'custom' ||
     (!explicitPreset && fallback.experiencePreset === 'custom' && layoutMatches(layout, fallback));
   const effectiveClock = sanitizeClockFace(input.clockFace, fallback.clockFace);
-  const effectiveStyle = sanitizeAmbientStyle(input.ambientStyle, fallback.ambientStyle);
   const isStandbyMatch =
     layoutMatches(layout, STANDBY_LAYOUT_SETTINGS) &&
-    effectiveClock === 'standby' &&
-    effectiveStyle === 'mono-flow';
+    effectiveClock === 'standby';
   const experiencePreset: ExperiencePresetId = keepCustom
     ? 'custom'
     : (explicitPreset === 'standby' && layoutMatches(layout, STANDBY_LAYOUT_SETTINGS)) || isStandbyMatch
@@ -254,6 +256,7 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   ambientSpeed: 1,
   soundProfile: 'crystal',
   fontFamily: 'default',
+  clockDigitScale: CLOCK_DIGIT_SCALE_DEFAULT,
   clockDigitStyle: 'rounded',
   clockDigitColor: 'theme',
   clockDigitCustomColor: CLOCK_DIGIT_CUSTOM_COLOR_DEFAULT,
@@ -294,6 +297,7 @@ function loadInitialSettings(): PersistedSettings {
     ambientSpeed: sanitizeAmbientSpeed(stored.ambientSpeed, DEFAULT_SETTINGS.ambientSpeed),
     ...readExperience(normalized, DEFAULT_SETTINGS),
     fontFamily: sanitizeFontFamily(stored.fontFamily, DEFAULT_SETTINGS.fontFamily),
+    clockDigitScale: sanitizeClockDigitScale(stored.clockDigitScale, DEFAULT_SETTINGS.clockDigitScale),
     clockDigitStyle: sanitizeClockDigitStyle(stored.clockDigitStyle, DEFAULT_SETTINGS.clockDigitStyle),
     clockDigitColor: sanitizeClockDigitColor(stored.clockDigitColor, DEFAULT_SETTINGS.clockDigitColor),
     clockDigitCustomColor: sanitizeClockHexColor(
@@ -318,6 +322,7 @@ export function extractPersistedSettings(state: PersistedSettings): PersistedSet
     ambientSpeed: state.ambientSpeed,
     soundProfile: state.soundProfile,
     fontFamily: state.fontFamily,
+    clockDigitScale: state.clockDigitScale,
     clockDigitStyle: state.clockDigitStyle,
     clockDigitColor: state.clockDigitColor,
     clockDigitCustomColor: state.clockDigitCustomColor,
@@ -367,6 +372,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ fontFamily: sanitizeFontFamily(fontFamily, get().fontFamily) });
     persistSettings(get());
   },
+  setClockDigitScale: (clockDigitScale) => {
+    set((state) => ({
+      clockDigitScale: sanitizeClockDigitScale(clockDigitScale, state.clockDigitScale),
+    }));
+    persistSettings(get());
+  },
   setClockDigitStyle: (clockDigitStyle) => {
     set({ clockDigitStyle: sanitizeClockDigitStyle(clockDigitStyle, get().clockDigitStyle) });
     persistSettings(get());
@@ -399,14 +410,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         experiencePreset === 'standby'
           ? {
               clockFace: 'standby',
-              ambientStyle: 'mono-flow',
+              ambientStyle: 'glow',
               ambientSource: 'flow',
               ambientBackdrop: state.ambientBackdrop === 'off' ? 'immersive' : state.ambientBackdrop,
             }
           : leavingStandby && experiencePreset === 'default'
             ? {
                 clockFace: state.clockFace === 'standby' ? DEFAULT_SETTINGS.clockFace : state.clockFace,
-                ambientStyle: state.ambientStyle === 'mono-flow' ? DEFAULT_SETTINGS.ambientStyle : state.ambientStyle,
+                ambientStyle: DEFAULT_SETTINGS.ambientStyle,
               }
             : {};
       return {
@@ -431,13 +442,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ ambientBackdrop });
     persistSettings(get());
   },
-  setAmbientStyle: (ambientStyle) => {
-    set((state) => ({
-      ambientStyle,
-      ...(state.experiencePreset === 'standby' && ambientStyle !== 'mono-flow'
-        ? { experiencePreset: 'custom' as const }
-        : {}),
-    }));
+  setAmbientStyle: () => {
+    set({ ambientStyle: 'glow' });
     persistSettings(get());
   },
   setAmbientSource: (ambientSource) => {
@@ -569,6 +575,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           : state.soundProfile,
       ...readExperience(payload, state),
       fontFamily: sanitizeFontFamily(payload.fontFamily, state.fontFamily),
+      clockDigitScale: sanitizeClockDigitScale(payload.clockDigitScale, state.clockDigitScale),
       clockDigitStyle: sanitizeClockDigitStyle(payload.clockDigitStyle, state.clockDigitStyle),
       clockDigitColor: sanitizeClockDigitColor(payload.clockDigitColor, state.clockDigitColor),
       clockDigitCustomColor: sanitizeClockHexColor(

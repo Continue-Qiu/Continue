@@ -31,7 +31,7 @@ export function sanitizeFontFamily(input: unknown, fallback: FontFamilyId): Font
 
 export const EXPERIENCE_PRESETS = [
   { id: 'minimal', label: '极简', description: '仅保留表盘与主要操作，收起专注辅助控件。' },
-  { id: 'standby', label: '待机巨幕', description: '纯色流动背景搭配 StandBy 超大数字时钟。' },
+  { id: 'standby', label: '待机巨幕', description: '沉浸流光背景搭配 StandBy 超大数字时钟。' },
   { id: 'default', label: '默认', description: '恢复标准导航、舞台布局与快捷操作。' },
   { id: 'custom', label: '自定义', description: '保留你在布局工坊调整的布局与玻璃质感。' },
 ] as const;
@@ -111,5 +111,26 @@ export const AMBIENT_SPEED_STEP = 0.05;
 export function sanitizeAmbientSpeed(input: unknown, fallback: number): number {
   if (typeof input !== 'number' || !Number.isFinite(input)) return fallback;
   return Math.round(Math.min(AMBIENT_SPEED_MAX, Math.max(AMBIENT_SPEED_MIN, input)) * 100) / 100;
+}
+
+/** 时钟数字大小倍率：作用于全部 7 款表盘的时间读数尺寸。 */
+export const CLOCK_DIGIT_SCALE_MIN = 0.65;
+export const CLOCK_DIGIT_SCALE_MAX = 1.45;
+export const CLOCK_DIGIT_SCALE_DEFAULT = 1;
+export const CLOCK_DIGIT_SCALE_STEP = 0.01;
+
+export const CLOCK_DIGIT_SIZE_PRESETS = [
+  { id: 'compact', label: '纤小', scale: 0.78 },
+  { id: 'medium', label: '适中', scale: 0.9 },
+  { id: 'standard', label: '标准', scale: 1 },
+  { id: 'large', label: '醒目', scale: 1.18 },
+  { id: 'poster', label: '巨幕', scale: 1.35 },
+] as const;
+
+export function sanitizeClockDigitScale(input: unknown, fallback: number): number {
+  if (typeof input !== 'number' || !Number.isFinite(input)) return fallback;
+  return Math.round(
+    Math.min(CLOCK_DIGIT_SCALE_MAX, Math.max(CLOCK_DIGIT_SCALE_MIN, input)) * 100,
+  ) / 100;
 }
 import type { ThemeId } from '@/domain/models/focus';

@@ -5,10 +5,14 @@ import {
   AMBIENT_SPEED_MIN,
   CLOCK_DIGIT_COLORS,
   CLOCK_DIGIT_CUSTOM_COLOR_DEFAULT,
+  CLOCK_DIGIT_SCALE_DEFAULT,
+  CLOCK_DIGIT_SCALE_MAX,
+  CLOCK_DIGIT_SCALE_MIN,
   STANDBY_DIGIT_STYLES,
   resolveClockDigitColor,
   sanitizeAmbientSpeed,
   sanitizeClockDigitColor,
+  sanitizeClockDigitScale,
   sanitizeClockDigitStyle,
   sanitizeClockHexColor,
 } from '@/features/settings/preferences';
@@ -26,6 +30,7 @@ describe('待机巨幕数字与背景流速', () => {
   it('以待机巨幕作为默认表盘，同时保留圆润字形与随主题颜色', () => {
     expect(get()).toMatchObject({
       clockFace: 'standby',
+      clockDigitScale: CLOCK_DIGIT_SCALE_DEFAULT,
       clockDigitStyle: 'rounded',
       clockDigitColor: 'theme',
       clockDigitCustomColor: CLOCK_DIGIT_CUSTOM_COLOR_DEFAULT,
@@ -40,7 +45,10 @@ describe('待机巨幕数字与背景流速', () => {
     expect(CLOCK_DIGIT_COLORS).toHaveLength(7);
   });
 
-  it('拒绝非法备份值并把流速夹紧在安全范围内', () => {
+  it('拒绝非法备份值并把流速与数字大小夹紧在安全范围内', () => {
+    expect(sanitizeClockDigitScale(0.2, 1)).toBe(CLOCK_DIGIT_SCALE_MIN);
+    expect(sanitizeClockDigitScale(3, 1)).toBe(CLOCK_DIGIT_SCALE_MAX);
+    expect(sanitizeClockDigitScale(Number.NaN, 1)).toBe(1);
     expect(sanitizeClockDigitStyle('comic-sans', 'rounded')).toBe('rounded');
     expect(sanitizeClockDigitColor('neon-rainbow', 'theme')).toBe('theme');
     expect(sanitizeClockHexColor('red', '#ffffff')).toBe('#ffffff');
@@ -59,11 +67,13 @@ describe('待机巨幕数字与背景流速', () => {
   });
 
   it('更新样式、颜色、自定义颜色和流速，并包含在备份往返中', () => {
+    get().setClockDigitScale(1.24);
     get().setClockDigitStyle('serif');
     get().setClockDigitColor('sky');
     get().setAmbientSource('video');
     get().setAmbientSpeed(1.35);
     expect(get()).toMatchObject({
+      clockDigitScale: 1.24,
       clockDigitStyle: 'serif',
       clockDigitColor: 'sky',
       ambientSource: 'video',
@@ -84,6 +94,7 @@ describe('待机巨幕数字与背景流速', () => {
     });
     get().resetDefaults();
     expect(get()).toMatchObject({
+      clockDigitScale: 1,
       clockDigitStyle: 'rounded',
       clockDigitColor: 'theme',
       ambientStyle: 'glow',
@@ -93,6 +104,7 @@ describe('待机巨幕数字与背景流速', () => {
     const parsed = parseBackupFile(JSON.stringify(backup));
     get().hydrate(parsed?.settings as Parameters<ReturnType<typeof get>['hydrate']>[0]);
     expect(get()).toMatchObject({
+      clockDigitScale: 1.24,
       clockDigitStyle: 'serif',
       clockDigitColor: 'custom',
       clockDigitCustomColor: '#a1b2c3',
@@ -101,13 +113,16 @@ describe('待机巨幕数字与背景流速', () => {
     });
   });
 
-  it('旧版丝绒偏好回退到光晕，非法背景来源不会覆盖有效值', () => {
-    get().setAmbientStyle('mono-flow');
+  it('已移除纯色流与丝绒后，旧版背景风格均安全回退到沉浸流光', () => {
     get().hydrate({
-      ambientStyle: 'silk' as never,
+      ambientStyle: 'mono-flow' as never,
       ambientSource: 'slideshow' as never,
     });
-    expect(get()).toMatchObject({ ambientStyle: 'mono-flow', ambientSource: 'flow' });
+    expect(get()).toMatchObject({ ambientStyle: 'glow', ambientSource: 'flow' });
+    get().hydrate({
+      ambientStyle: 'silk' as never,
+    });
+    expect(get().ambientStyle).toBe('glow');
     get().setAmbientSource('video');
     get().setAmbientSource('unknown' as never);
     expect(get().ambientSource).toBe('video');

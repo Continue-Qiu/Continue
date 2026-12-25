@@ -22,8 +22,8 @@ function FlipSegment({
   }, [value]);
 
   const cardSize = compact
-    ? 'w-[clamp(96px,32dvh,148px)] h-[clamp(118px,40dvh,184px)] text-[clamp(56px,19dvh,88px)]'
-    : 'w-[clamp(108px,min(28vw,19dvh),180px)] h-[clamp(132px,min(34vw,23dvh),216px)] text-[clamp(58px,min(15vw,10.5dvh),106px)]';
+    ? 'w-[clamp(96px,32dvh,148px)] h-[clamp(118px,40dvh,184px)] text-[clamp(40px,calc(19dvh*clamp(0.75,var(--clock-digit-scale,1),1.25)),104px)]'
+    : 'w-[clamp(108px,min(28vw,19dvh),180px)] h-[clamp(132px,min(34vw,23dvh),216px)] text-[clamp(42px,calc(min(15vw,10.5dvh)*clamp(0.75,var(--clock-digit-scale,1),1.25)),124px)]';
 
   const digitClass = 'tabular-nums font-medium tracking-[-0.04em] leading-none text-[var(--ink-1)]';
 
@@ -120,7 +120,10 @@ export function FlipClock({
         compact ? 'py-1' : 'min-h-[260px] sm:min-h-[312px] py-2',
       )}
     >
-      <div className="flex items-start justify-center gap-4 sm:gap-7">
+      <div
+        className="flex items-start justify-center gap-4 sm:gap-7 transition-transform duration-200"
+        style={{ transform: 'scale(clamp(0.84, var(--clock-digit-scale, 1), 1.12))' }}
+      >
         {parts.length === 3 ? (
           <>
             <FlipSegment value={parts[0]} compact />

@@ -49,9 +49,10 @@ import { Sheet } from '@/shared/components/Sheet';
 import { useToastStore } from '@/shared/store/useToastStore';
 import { cn } from '@/shared/utils/cn';
 
-function SettingsDisclosure({ title, description, children }: {
+function SettingsDisclosure({ title, description, badge, children }: {
   title: string;
   description: string;
+  badge?: string;
   children: ReactNode;
 }) {
   return (
@@ -59,9 +60,16 @@ function SettingsDisclosure({ title, description, children }: {
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[22px] p-4 focus-visible:outline-2 focus-visible:outline-[var(--accent)] [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-[var(--ink-1)]">{title}</span>
-          <span className="mt-0.5 block text-xs text-[var(--ink-3)]">{description}</span>
+          <span className="mt-0.5 block text-xs text-[var(--ink-3)] truncate">{description}</span>
         </span>
-        <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--ink-3)] transition-transform group-open:rotate-180" />
+        <span className="flex items-center gap-2 shrink-0">
+          {badge && (
+            <span className="rounded-full surface-well px-2.5 py-0.5 text-[10px] font-medium text-[var(--ink-2)] tabular-nums">
+              {badge}
+            </span>
+          )}
+          <ChevronDown aria-hidden="true" className="h-4 w-4 text-[var(--ink-3)] transition-transform group-open:rotate-180" />
+        </span>
       </summary>
       <div className="space-y-4 border-t border-[var(--hairline)] p-4">{children}</div>
     </details>
@@ -377,11 +385,15 @@ export function SettingsView() {
     { label: '悬浮窗 PiP', value: caps.supportsDocumentPiP ? '支持' : '桌面增强', ok: caps.supportsDocumentPiP },
   ];
 
+  const currentClockName = CLOCK_FACES.find((item) => item.id === clockFace)?.name ?? clockFace;
+  const currentSoundProfileName =
+    SOUND_PROFILES.find((item) => item.id === soundProfile)?.name ?? soundProfile;
+
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9 space-y-6">
-      <div className="flex items-end justify-between gap-4">
+    <div className="app-page-container space-y-6 sm:space-y-7">
+      <header className="app-page-header">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-1)]">
+          <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-tight text-[var(--ink-1)]">
             设置
           </h1>
           <p className="text-xs text-[var(--ink-3)] mt-1">
@@ -400,10 +412,14 @@ export function SettingsView() {
           <LayoutGrid className="h-3.5 w-3.5" />
           打开布局工坊
         </Button>
-      </div>
+      </header>
 
-      <GlassCard className="space-y-3">
-        <h2 id="experience-heading" className="text-sm font-semibold text-[var(--ink-1)]">体验预设</h2>
+      {/* 体验预设、界面材质与全局字体统一卡片 */}
+      <GlassCard className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="experience-heading" className="text-sm font-semibold text-[var(--ink-1)]">体验预设</h2>
+          <span className="text-[11px] text-[var(--ink-3)]">一键切换舞台密度与风格</span>
+        </div>
         <div role="group" aria-labelledby="experience-heading" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {EXPERIENCE_PRESETS.map(({ id, label, description }) => (
             <button
@@ -415,7 +431,7 @@ export function SettingsView() {
                 applyExperiencePreset(id);
               }}
               className={cn(
-                'surface-well cursor-pointer rounded-2xl px-3 py-2.5 text-left',
+                'surface-well cursor-pointer rounded-2xl px-3.5 py-3 text-left transition-all hover:-translate-y-0.5 active:scale-[0.98]',
                 experiencePreset === id && 'ring-1 ring-[var(--accent)]',
               )}
             >
@@ -423,55 +439,56 @@ export function SettingsView() {
                 {label}
                 {experiencePreset === id && <Check aria-hidden="true" className="h-4 w-4 text-[var(--accent)]" />}
               </span>
-              <span className="mt-0.5 block text-[11px] text-[var(--ink-3)]">{description}</span>
+              <span className="mt-1 block text-[11px] leading-relaxed text-[var(--ink-3)]">{description}</span>
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] pt-3">
-          <div>
-            <div className="text-sm font-medium text-[var(--ink-1)]">界面材质</div>
-            <p className="mt-0.5 text-xs text-[var(--ink-3)]">默认采用低干扰哑光表面，也可切换为全局液态玻璃。</p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-[var(--hairline)] pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-sm font-medium text-[var(--ink-1)]">界面材质</div>
+              <p className="mt-0.5 text-xs text-[var(--ink-3)]">低干扰哑光或全局液态玻璃</p>
+            </div>
+            <SegmentedControl<SurfaceStyleId>
+              size="sm"
+              options={[
+                { id: 'default', label: '默认' },
+                { id: 'glass', label: '液态玻璃' },
+              ]}
+              value={surfaceStyle}
+              onChange={setSurfaceStyle}
+            />
           </div>
-          <SegmentedControl<SurfaceStyleId>
-            size="sm"
-            options={[
-              { id: 'default', label: '默认' },
-              { id: 'glass', label: '液态玻璃' },
-            ]}
-            value={surfaceStyle}
-            onChange={setSurfaceStyle}
-          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3 md:border-l md:border-[var(--hairline)] md:pl-4">
+            <div>
+              <label htmlFor="ui-font" className="text-sm font-medium text-[var(--ink-1)]">全局字体</label>
+              <p id="ui-font-hint" className="mt-0.5 text-xs text-[var(--ink-3)]">使用本地字体，未安装自动回退</p>
+            </div>
+            <select
+              id="ui-font"
+              aria-describedby="ui-font-hint"
+              className="surface-well cursor-pointer rounded-xl px-3 py-2 text-xs font-medium text-[var(--ink-1)]"
+              style={{ colorScheme: theme === 'paper' ? 'light' : 'dark' }}
+              value={fontFamily}
+              onChange={(event) => {
+                triggerTactile('detent');
+                setFontFamily(event.currentTarget.value as FontFamilyId);
+              }}
+            >
+              {Object.entries(UI_FONTS).map(([id, { label }]) => (
+                <option key={id} value={id}>{label}</option>
+              ))}
+            </select>
+          </div>
         </div>
       </GlassCard>
 
-      <GlassCard className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <label htmlFor="ui-font" className="text-sm font-semibold text-[var(--ink-1)]">全局字体</label>
-          <p id="ui-font-hint" className="mt-0.5 text-xs text-[var(--ink-3)]">使用设备本地字体，无需联网；未安装时自动回退。</p>
-        </div>
-        <select
-          id="ui-font"
-          aria-describedby="ui-font-hint"
-          className="surface-well cursor-pointer rounded-xl px-3 py-2 text-sm text-[var(--ink-1)]"
-          style={{ colorScheme: theme === 'paper' ? 'light' : 'dark' }}
-          value={fontFamily}
-          onChange={(event) => {
-            triggerTactile('detent');
-            setFontFamily(event.currentTarget.value as FontFamilyId);
-          }}
-        >
-          {Object.entries(UI_FONTS).map(([id, { label }]) => (
-            <option key={id} value={id}>{label}</option>
-          ))}
-        </select>
-      </GlassCard>
-
-      <DisplayPersonalization />
-
-      {/* 材质主题 */}
-      <section className="space-y-3">
-        <div className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)] px-0.5">
-          基底色彩主题
+      {/* 基底色彩主题 */}
+      <GlassCard className="space-y-3.5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold text-[var(--ink-1)]">基底色彩主题</span>
+          <span className="text-[11px] text-[var(--ink-3)]">适配墨石 / 素纸 / 松烟</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {THEMES.map((item) => {
@@ -485,14 +502,14 @@ export function SettingsView() {
                   setTheme(item.id);
                 }}
                 className={cn(
-                  'rounded-[22px] p-3.5 text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]',
+                  'rounded-[20px] p-3.5 text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.97]',
                   active
-                    ? 'surface-card ring-1 ring-[var(--accent)] border-[var(--accent)]'
-                    : 'surface-card hover:brightness-105',
+                    ? 'surface-well ring-1 ring-[var(--accent)] border-[var(--accent)]'
+                    : 'surface-well hover:brightness-105',
                 )}
               >
                 <div
-                  className="h-20 rounded-2xl border border-black/10 p-3 flex items-center justify-between mb-3"
+                  className="h-18 rounded-xl border border-black/10 p-3 flex items-center justify-between mb-2.5"
                   style={{ backgroundColor: item.surface }}
                 >
                   <div className="space-y-1.5">
@@ -505,12 +522,12 @@ export function SettingsView() {
                       style={{ backgroundColor: item.ink }}
                     />
                     <span
-                      className="inline-block h-3 w-8 rounded-full mt-1"
+                      className="inline-block h-2.5 w-8 rounded-full mt-1"
                       style={{ backgroundColor: item.accent }}
                     />
                   </div>
                   <div
-                    className="h-12 w-12 rounded-full flex items-center justify-center border-2"
+                    className="h-11 w-11 rounded-full flex items-center justify-center border-2"
                     style={{
                       backgroundColor: item.card,
                       borderColor: `${item.ink}22`,
@@ -535,9 +552,19 @@ export function SettingsView() {
             );
           })}
         </div>
-      </section>
+      </GlassCard>
 
-      <SettingsDisclosure title="交互与钟磬声学主题" description="切换三套声学反馈主题，点击即可试听">
+      <DisplayPersonalization />
+
+      {/* 进阶偏好与系统能力（平铺双栏折叠卡片，保持默认收起） */}
+      <section className="space-y-3">
+        <div className="app-section-eyebrow px-0.5">计时、声音与系统偏好</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+      <SettingsDisclosure
+        title="交互与钟磬声学主题"
+        description="切换三套声学反馈主题，点击即可试听"
+        badge={currentSoundProfileName}
+      >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {SOUND_PROFILES.map((item) => {
             const active = soundProfile === item.id;
@@ -583,7 +610,11 @@ export function SettingsView() {
       </SettingsDisclosure>
 
       {/* 钟表样式 */}
-      <SettingsDisclosure title="钟表样式" description="预览和切换表盘，也可按快捷键 C 快速轮换">
+      <SettingsDisclosure
+        title="钟表样式"
+        description="预览和切换表盘，也可按快捷键 C 快速轮换"
+        badge={currentClockName}
+      >
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {CLOCK_FACES.map((face) => {
             const active = clockFace === face.id;
@@ -617,7 +648,11 @@ export function SettingsView() {
       </SettingsDisclosure>
 
       {/* 自定义节奏步进器 */}
-      <SettingsDisclosure title="自定义模式时长" description="调整专注、短休、长休与长休间隔">
+      <SettingsDisclosure
+        title="自定义模式时长"
+        description="调整专注、短休、长休与长休间隔"
+        badge={`${customDurations.focusMinutes}m · ${customDurations.shortBreakMinutes}m`}
+      >
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
           <StepperField
             label="专注"
@@ -709,7 +744,11 @@ export function SettingsView() {
       </SettingsDisclosure>
 
       {/* 数据管理 */}
-      <SettingsDisclosure title="数据与备份" description="导入、导出或清理本地专注数据">
+      <SettingsDisclosure
+        title="数据与备份"
+        description="导入、导出或清理本地专注数据"
+        badge={`${sessions.length} 条记录`}
+      >
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={handleExportBackup}>
             <Download className="h-3.5 w-3.5" />
@@ -752,7 +791,11 @@ export function SettingsView() {
       </SettingsDisclosure>
 
       {/* 环境与封装诊断 */}
-      <SettingsDisclosure title="运行环境" description="查看设备、权限与平台能力">
+      <SettingsDisclosure
+        title="运行环境"
+        description="查看设备、权限与平台能力"
+        badge={caps.runtime.toUpperCase()}
+      >
         <div className="surface-well overflow-hidden rounded-2xl divide-y divide-[var(--hairline)]">
           {envItems.map((item) => (
             <div
@@ -772,29 +815,33 @@ export function SettingsView() {
           ))}
         </div>
       </SettingsDisclosure>
+        </div>
+      </section>
 
-      <footer className="border-t border-[var(--hairline)] px-0.5 pt-4 text-xs text-[var(--ink-3)]" aria-labelledby="about-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 id="about-heading" className="text-sm font-semibold text-[var(--ink-1)]">关于</h2>
-            <p className="mt-1">Continue（专注） · v{version}</p>
+      <GlassCard className="p-5 text-xs text-[var(--ink-3)]">
+        <footer aria-labelledby="about-heading">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="about-heading" className="text-sm font-semibold text-[var(--ink-1)]">关于</h2>
+              <p className="mt-1">Continue（专注） · v{version}</p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleCheckAndInstallVersion()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              查看版本
+            </Button>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleCheckAndInstallVersion()}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            查看版本
-          </Button>
-        </div>
-        <p className="mt-1.5">本地优先的专注计时与声景工作台，记录与偏好仅保存在此设备。</p>
-        <div className="mt-3 flex flex-wrap gap-4">
-          <a className="underline hover:text-[var(--ink-1)]" href="https://github.com/Continue-Qiu/Continue" target="_blank" rel="noreferrer">项目主页</a>
-          <a className="underline hover:text-[var(--ink-1)]" href={RELEASES_LATEST_PAGE} target="_blank" rel="noreferrer">发行版本</a>
-          <a className="underline hover:text-[var(--ink-1)]" href="https://github.com/Continue-Qiu/Continue/issues" target="_blank" rel="noreferrer">反馈问题</a>
-        </div>
-      </footer>
+          <p className="mt-2 leading-relaxed">本地优先的专注计时与声景工作台，记录与偏好仅保存在此设备。</p>
+          <div className="mt-3 flex flex-wrap gap-4 border-t border-[var(--hairline)] pt-3">
+            <a className="underline hover:text-[var(--ink-1)]" href="https://github.com/Continue-Qiu/Continue" target="_blank" rel="noreferrer">项目主页</a>
+            <a className="underline hover:text-[var(--ink-1)]" href={RELEASES_LATEST_PAGE} target="_blank" rel="noreferrer">发行版本</a>
+            <a className="underline hover:text-[var(--ink-1)]" href="https://github.com/Continue-Qiu/Continue/issues" target="_blank" rel="noreferrer">反馈问题</a>
+          </div>
+        </footer>
+      </GlassCard>
 
       <Sheet
         open={versionSheetOpen}

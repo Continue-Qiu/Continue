@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import {
   AudioLines,
   Check,
@@ -22,6 +23,13 @@ import { SessionSheet } from '@/features/focus/components/SessionSetup';
 import { SoundQuickSheet } from '@/features/focus/components/SoundQuickSheet';
 import { useTimerDisplay } from '@/features/focus/hooks/useTimerTicker';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
+import {
+  CLOCK_DIGIT_SCALE_DEFAULT,
+  CLOCK_DIGIT_SCALE_MAX,
+  CLOCK_DIGIT_SCALE_MIN,
+  CLOCK_DIGIT_SCALE_STEP,
+  CLOCK_DIGIT_SIZE_PRESETS,
+} from '@/features/settings/preferences';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { playChime } from '@/infrastructure/audio/chimePlayer';
@@ -46,16 +54,16 @@ function resolveStagePadding(
 ): { top: string; bottom: string } {
   if (effectiveNav === 'bottom') {
     return formFactor === 'tablet' || formFactor === 'desktop'
-      ? { top: '20px', bottom: '86px' }
-      : { top: '16px', bottom: '80px' };
+      ? { top: '24px', bottom: '92px' }
+      : { top: '18px', bottom: '84px' };
   }
   if (effectiveNav === 'top') {
-    return { top: '60px', bottom: '24px' };
+    return { top: '68px', bottom: '28px' };
   }
   if (formFactor === 'phone-landscape') {
-    return { top: '6px', bottom: '6px' };
+    return { top: '10px', bottom: '10px' };
   }
-  return { top: '18px', bottom: '22px' };
+  return { top: '20px', bottom: '24px' };
 }
 
 export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
@@ -89,6 +97,8 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const customDurations = useSettingsStore((state) => state.customDurations);
   const clockFace = useSettingsStore((state) => state.clockFace);
   const setClockFace = useSettingsStore((state) => state.setClockFace);
+  const clockDigitScale = useSettingsStore((state) => state.clockDigitScale);
+  const setClockDigitScale = useSettingsStore((state) => state.setClockDigitScale);
   const showQuickAdjust = useSettingsStore((state) => state.showQuickAdjust);
   const showFocusDock = useSettingsStore((state) => state.showFocusDock);
 
@@ -473,37 +483,108 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
       : []),
   ];
 
+  const digitScalePercent = Math.round(clockDigitScale * 100);
+  const digitScaleStyle: CSSProperties = {
+    ['--fader-pct' as string]: `${Math.round(
+      ((clockDigitScale - CLOCK_DIGIT_SCALE_MIN) /
+        (CLOCK_DIGIT_SCALE_MAX - CLOCK_DIGIT_SCALE_MIN)) *
+        100,
+    )}%`,
+    ['--fader-color' as string]: 'var(--accent)',
+  };
+
   const sheets = (
     <>
       <Sheet
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}
         title="专注控制台"
-        subtitle="调整节奏、表盘、声景与页面样式。"
-        className="sm:max-w-[460px]"
+        subtitle="调整节奏、表盘、声景与数字大小。"
+        className="sm:max-w-[480px]"
       >
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          {quickTools.map((tool) => {
-            const Icon = tool.icon;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={(event) => {
-                  const el = event.currentTarget;
-                  setToolsOpen(false);
-                  tool.onRun(el);
-                }}
-                className={cn(
-                  'surface-well rounded-2xl p-3.5 flex flex-col items-start gap-2.5 text-left cursor-pointer transition-colors hover:brightness-110 active:scale-[0.97]',
-                  tool.active && 'ring-1 ring-[var(--accent)]',
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {quickTools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={(event) => {
+                    const el = event.currentTarget;
+                    setToolsOpen(false);
+                    tool.onRun(el);
+                  }}
+                  className={cn(
+                    'surface-well rounded-2xl p-3.5 flex flex-col items-start gap-2.5 text-left cursor-pointer transition-colors hover:brightness-110 active:scale-[0.97]',
+                    tool.active && 'ring-1 ring-[var(--accent)]',
+                  )}
+                >
+                  <Icon className={cn('h-4 w-4', tool.active ? 'text-[var(--accent)]' : 'text-[var(--ink-2)]')} />
+                  <span className="text-xs font-medium text-[var(--ink-1)]">{tool.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-2xl surface-well p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-[var(--ink-1)]">时钟数字大小</span>
+              <div className="flex items-center gap-2">
+                <span className="tabular-nums font-semibold text-[var(--ink-1)]">
+                  {digitScalePercent}%
+                </span>
+                {Math.abs(clockDigitScale - CLOCK_DIGIT_SCALE_DEFAULT) >= 0.01 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerTactile('detent');
+                      setClockDigitScale(CLOCK_DIGIT_SCALE_DEFAULT);
+                    }}
+                    className="rounded-full surface-panel px-2 py-0.5 text-[10px] text-[var(--ink-2)] hover:text-[var(--ink-1)] cursor-pointer"
+                  >
+                    100%
+                  </button>
                 )}
-              >
-                <Icon className={cn('h-4 w-4', tool.active ? 'text-[var(--accent)]' : 'text-[var(--ink-2)]')} />
-                <span className="text-xs font-medium text-[var(--ink-1)]">{tool.label}</span>
-              </button>
-            );
-          })}
+              </div>
+            </div>
+            <div className="fader-hit-wrap">
+              <input
+                type="range"
+                min={CLOCK_DIGIT_SCALE_MIN}
+                max={CLOCK_DIGIT_SCALE_MAX}
+                step={CLOCK_DIGIT_SCALE_STEP}
+                value={clockDigitScale}
+                onChange={(event) => setClockDigitScale(Number(event.target.value))}
+                aria-label="时钟数字大小"
+                className="tactile-fader"
+                style={digitScaleStyle}
+              />
+            </div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {CLOCK_DIGIT_SIZE_PRESETS.map((preset) => {
+                const selected = Math.abs(clockDigitScale - preset.scale) < 0.015;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      triggerTactile('detent');
+                      setClockDigitScale(preset.scale);
+                    }}
+                    className={cn(
+                      'h-7 rounded-full text-[11px] font-medium cursor-pointer transition-all active:scale-95',
+                      selected
+                        ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                        : 'surface-panel text-[var(--ink-2)] hover:text-[var(--ink-1)]',
+                    )}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </Sheet>
       <BreathingModal open={breathingOpen} onClose={() => setBreathingOpen(false)} />
@@ -549,13 +630,13 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
     return (
       <div
         {...interactionHandlers}
-        className="relative flex flex-row items-center justify-center gap-6 lg:gap-10 h-full min-h-full w-full px-5 py-3"
+        className="relative flex flex-row items-center justify-center gap-8 lg:gap-12 h-full min-h-full w-full px-6 py-3"
       >
         <div className="relative shrink-0">
           {clock(true)}
         </div>
 
-        <div className="flex flex-col items-center gap-5 min-w-[240px] max-w-[340px]">
+        <div className="flex flex-col items-center justify-center gap-4 min-w-[140px]">
           {dock}
         </div>
 
@@ -566,29 +647,25 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
 
   const padding = resolveStagePadding(formFactor, effectiveNav);
 
-  // 2. 专注主舞台（无论极简、默认或分栏设定，专注主页均严格不显示任何文字、进度条或圆点）
+  // 2. 专注主舞台（保持对称视觉中心与零文字干扰）
   return (
     <div {...interactionHandlers} className="flex h-full min-h-full w-full justify-center">
       <div
-        className="relative flex-1 flex flex-col items-center justify-between h-full min-h-full px-4"
+        className="relative flex-1 flex flex-col items-center justify-center gap-4 sm:gap-6 h-full min-h-full px-4 sm:px-6"
         style={{ paddingTop: padding.top, paddingBottom: padding.bottom }}
       >
-        {!(isLandscapePhone && clockFace === 'standby') && (
-          <div className={cn('shrink-0 w-full', isLandscapePhone ? 'h-2' : 'h-6')} />
-        )}
-
         {/* 中央：主视觉钟表（零文字、零进度条、零多余圆点） */}
         <div
           className={cn(
             'relative flex-1 min-h-0 w-full flex items-center justify-center',
-            isLandscapePhone ? 'py-0' : 'py-1 sm:py-3',
+            isLandscapePhone ? 'py-0' : 'py-1 sm:py-2',
           )}
         >
           {clock(false)}
         </div>
 
-        {/* 底部：控制胶囊（无操作自动吸附至底缘，专注运行时完全退隐） */}
-        <footer className="shrink-0 w-full flex justify-center">{dock}</footer>
+        {/* 底部：控制区（无操作自动吸附至底缘，专注运行时完全退隐） */}
+        <footer className="shrink-0 w-full flex justify-center pt-1">{dock}</footer>
 
         {sheets}
       </div>

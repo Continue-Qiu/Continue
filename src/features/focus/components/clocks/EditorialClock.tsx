@@ -34,8 +34,8 @@ export function EditorialClock({
         className={cn(
           'tabular-nums font-extralight tracking-[0.015em] leading-[0.95] text-[var(--ink-1)] w-full flex items-baseline justify-between',
           compact
-            ? 'text-[clamp(76px,34dvh,144px)]'
-            : 'text-[clamp(76px,min(20vw,22dvh),168px)]',
+            ? 'text-[clamp(48px,calc(34dvh*var(--clock-digit-scale,1)),min(200px,46dvh))]'
+            : 'text-[clamp(48px,calc(min(20vw,22dvh)*var(--clock-digit-scale,1)),min(232px,30dvh))]',
         )}
       >
         {timeParts.map((part, idx) => (

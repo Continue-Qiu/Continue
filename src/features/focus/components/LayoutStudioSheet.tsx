@@ -2,11 +2,18 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   RotateCcw,
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { ACCENT_PRESETS, DOCK_ITEM_CATALOG } from '@/domain/constants/presets';
-import type { DockItemId, FocusStageLayout, NavPosition, SurfaceStyleId } from '@/domain/models/focus';
+import type { DockItemId, NavPosition, SurfaceStyleId } from '@/domain/models/focus';
+import {
+  CLOCK_DIGIT_SCALE_DEFAULT,
+  CLOCK_DIGIT_SCALE_MAX,
+  CLOCK_DIGIT_SCALE_MIN,
+  CLOCK_DIGIT_SCALE_STEP,
+} from '@/features/settings/preferences';
 import {
   useSettingsStore,
   type AccentChoice,
@@ -74,7 +81,7 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
   const theme = useSettingsStore((s) => s.theme);
   const surfaceStyle = useSettingsStore((s) => s.surfaceStyle);
   const navPosition = useSettingsStore((s) => s.navPosition);
-  const focusStageLayout = useSettingsStore((s) => s.focusStageLayout);
+  const clockDigitScale = useSettingsStore((s) => s.clockDigitScale);
   const clockScale = useSettingsStore((s) => s.clockScale);
   const showStatusLine = useSettingsStore((s) => s.showStatusLine);
   const showQuickAdjust = useSettingsStore((s) => s.showQuickAdjust);
@@ -86,7 +93,7 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
 
   const setSurfaceStyle = useSettingsStore((s) => s.setSurfaceStyle);
   const setNavPosition = useSettingsStore((s) => s.setNavPosition);
-  const setFocusStageLayout = useSettingsStore((s) => s.setFocusStageLayout);
+  const setClockDigitScale = useSettingsStore((s) => s.setClockDigitScale);
   const setClockScale = useSettingsStore((s) => s.setClockScale);
   const toggleLayoutFlag = useSettingsStore((s) => s.toggleLayoutFlag);
   const toggleDockItem = useSettingsStore((s) => s.toggleDockItem);
@@ -139,16 +146,14 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
       open={open}
       onClose={onClose}
       title="界面与布局工坊"
-      subtitle="自由定制导航位置、舞台结构、Dock 排序与全局 iOS 液态玻璃质感。"
+      subtitle="统一调节导航位置、时钟数字大小、表盘缩放与液态玻璃材质。"
       className="sm:max-w-[540px]"
     >
-      <div className="space-y-5">
-        {/* 1. 界面材质、导航栏位置与专注舞台构图 */}
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-[var(--ink-3)]">
-              界面材质
-            </span>
+      <div className="space-y-4">
+        {/* 1. 界面材质与导航栏位置 */}
+        <section className="rounded-2xl p-4 surface-well space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--ink-2)]">界面材质</span>
             <SegmentedControl<SurfaceStyleId>
               size="sm"
               options={[
@@ -160,10 +165,8 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
             />
           </div>
 
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
-              导航栏位置
-            </span>
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--hairline)] pt-3">
+            <span className="text-xs font-medium text-[var(--ink-2)]">导航栏位置</span>
             <SegmentedControl<NavPosition>
               size="sm"
               options={[
@@ -176,62 +179,70 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
               onChange={setNavPosition}
             />
           </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
-              专注舞台构图
-            </span>
-            <SegmentedControl<FocusStageLayout>
-              size="sm"
-              options={[
-                { id: 'minimal', label: '居中极简' },
-                { id: 'split', label: '分栏仪表盘' },
-              ]}
-              value={focusStageLayout}
-              onChange={setFocusStageLayout}
-            />
-          </div>
-
         </section>
 
-        {/* 2. 表盘尺寸缩放与界面组件显隐 */}
-        <section className="rounded-2xl p-3.5 surface-well space-y-3">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-[var(--ink-2)] font-medium">表盘尺寸缩放</span>
-            <span className="tabular-nums text-[var(--ink-1)] font-semibold">
-              {Math.round(clockScale * 100)}%
-            </span>
-          </div>
-          <div className="fader-hit-wrap">
-            <input
-              type="range"
-              min={0.75}
-              max={1.25}
-              step={0.01}
-              value={clockScale}
-              onChange={(e) => setClockScale(Number(e.target.value))}
-              aria-label="表盘尺寸缩放"
-              className="tactile-fader"
-              style={faderStyle(((clockScale - 0.75) / 0.5) * 100)}
-            />
+        {/* 2. 时钟数字大小与表盘整体缩放 */}
+        <section className="rounded-2xl p-4 surface-well space-y-3.5">
+          <div>
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="text-[var(--ink-1)] font-medium">时钟数字大小</span>
+              <div className="flex items-center gap-2">
+                <span className="tabular-nums text-[var(--ink-1)] font-semibold">
+                  {Math.round(clockDigitScale * 100)}%
+                </span>
+                {Math.abs(clockDigitScale - CLOCK_DIGIT_SCALE_DEFAULT) >= 0.01 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerTactile('detent');
+                      setClockDigitScale(CLOCK_DIGIT_SCALE_DEFAULT);
+                    }}
+                    className="rounded-full surface-panel px-2 py-0.5 text-[10px] text-[var(--ink-2)] hover:text-[var(--ink-1)] cursor-pointer"
+                  >
+                    100%
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="fader-hit-wrap">
+              <input
+                type="range"
+                min={CLOCK_DIGIT_SCALE_MIN}
+                max={CLOCK_DIGIT_SCALE_MAX}
+                step={CLOCK_DIGIT_SCALE_STEP}
+                value={clockDigitScale}
+                onChange={(e) => setClockDigitScale(Number(e.target.value))}
+                aria-label="时钟数字大小"
+                className="tactile-fader"
+                style={faderStyle(
+                  ((clockDigitScale - CLOCK_DIGIT_SCALE_MIN) /
+                    (CLOCK_DIGIT_SCALE_MAX - CLOCK_DIGIT_SCALE_MIN)) *
+                    100,
+                )}
+              />
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            <MiniSwitch
-              label="顶部状态细线"
-              checked={showStatusLine}
-              onToggle={() => toggleLayoutFlag('showStatusLine')}
-            />
-            <MiniSwitch
-              label="±5m 调时键"
-              checked={showQuickAdjust}
-              onToggle={() => toggleLayoutFlag('showQuickAdjust')}
-            />
-            <MiniSwitch
-              label="底部控制胶囊"
-              checked={showFocusDock}
-              onToggle={() => toggleLayoutFlag('showFocusDock')}
-            />
+          <div className="border-t border-[var(--hairline)] pt-3">
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="text-[var(--ink-2)] font-medium">表盘整体缩放</span>
+              <span className="tabular-nums text-[var(--ink-1)] font-semibold">
+                {Math.round(clockScale * 100)}%
+              </span>
+            </div>
+            <div className="fader-hit-wrap">
+              <input
+                type="range"
+                min={0.75}
+                max={1.25}
+                step={0.01}
+                value={clockScale}
+                onChange={(e) => setClockScale(Number(e.target.value))}
+                aria-label="表盘尺寸缩放"
+                className="tactile-fader"
+                style={faderStyle(((clockScale - 0.75) / 0.5) * 100)}
+              />
+            </div>
           </div>
         </section>
 
@@ -327,70 +338,88 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
           </div>
         </section>
 
-        {/* 4. 快捷 Dock 按钮自选与排序 */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium tracking-wider uppercase text-[var(--ink-3)]">
-              专注胶囊 Dock 按钮编排（点击启停 · 箭头调序）
-            </span>
-            <span className="text-[11px] text-[var(--ink-3)]">{dockItems.length} 项启用</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {orderedCatalog.map((item) => (
-              <div
-                key={item.id}
-                className={cn(
-                  'inline-flex items-center rounded-full p-0.5 transition-all',
-                  item.enabled ? 'surface-panel' : 'surface-well opacity-60',
-                )}
-              >
-                {item.enabled && (
-                  <button
-                    type="button"
-                    disabled={item.activeIdx <= 0}
-                    onClick={() => {
-                      triggerTactile('detent');
-                      moveDockItem(item.id, -1);
-                    }}
-                    aria-label={`${item.label} 左移`}
-                    className="h-7 w-6 rounded-full inline-flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink-1)] disabled:opacity-25 cursor-pointer"
-                  >
-                    <ArrowLeft className="h-3 w-3" />
-                  </button>
-                )}
+        {/* 4. 快捷控制项（折叠收纳，专注舞台保持极简零干扰） */}
+        <details className="group rounded-2xl surface-well">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-xs font-medium text-[var(--ink-2)] [&::-webkit-details-marker]:hidden">
+            <span>专注控制台与兼容项配置</span>
+            <ChevronDown className="h-3.5 w-3.5 text-[var(--ink-3)] transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 border-t border-[var(--hairline)] px-4 py-3.5">
+            <div className="flex flex-wrap gap-2">
+              <MiniSwitch
+                label="顶部状态细线"
+                checked={showStatusLine}
+                onToggle={() => toggleLayoutFlag('showStatusLine')}
+              />
+              <MiniSwitch
+                label="±5m 调时键"
+                checked={showQuickAdjust}
+                onToggle={() => toggleLayoutFlag('showQuickAdjust')}
+              />
+              <MiniSwitch
+                label="控制台入口钮"
+                checked={showFocusDock}
+                onToggle={() => toggleLayoutFlag('showFocusDock')}
+              />
+            </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerTactile('toggle');
-                    toggleDockItem(item.id);
-                  }}
+            <div className="flex flex-wrap gap-2">
+              {orderedCatalog.map((item) => (
+                <div
+                  key={item.id}
                   className={cn(
-                    'h-7 px-2.5 text-xs font-medium rounded-full cursor-pointer transition-colors',
-                    item.enabled ? 'text-[var(--ink-1)]' : 'text-[var(--ink-3)]',
+                    'inline-flex items-center rounded-full p-0.5 transition-all',
+                    item.enabled ? 'surface-panel' : 'surface-well opacity-60',
                   )}
                 >
-                  {item.label}
-                </button>
+                  {item.enabled && (
+                    <button
+                      type="button"
+                      disabled={item.activeIdx <= 0}
+                      onClick={() => {
+                        triggerTactile('detent');
+                        moveDockItem(item.id, -1);
+                      }}
+                      aria-label={`${item.label} 左移`}
+                      className="h-7 w-6 rounded-full inline-flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink-1)] disabled:opacity-25 cursor-pointer"
+                    >
+                      <ArrowLeft className="h-3 w-3" />
+                    </button>
+                  )}
 
-                {item.enabled && (
                   <button
                     type="button"
-                    disabled={item.activeIdx >= dockItems.length - 1}
                     onClick={() => {
-                      triggerTactile('detent');
-                      moveDockItem(item.id, 1);
+                      triggerTactile('toggle');
+                      toggleDockItem(item.id);
                     }}
-                    aria-label={`${item.label} 右移`}
-                    className="h-7 w-6 rounded-full inline-flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink-1)] disabled:opacity-25 cursor-pointer"
+                    className={cn(
+                      'h-7 px-2.5 text-xs font-medium rounded-full cursor-pointer transition-colors',
+                      item.enabled ? 'text-[var(--ink-1)]' : 'text-[var(--ink-3)]',
+                    )}
                   >
-                    <ArrowRight className="h-3 w-3" />
+                    {item.label}
                   </button>
-                )}
-              </div>
-            ))}
+
+                  {item.enabled && (
+                    <button
+                      type="button"
+                      disabled={item.activeIdx >= dockItems.length - 1}
+                      onClick={() => {
+                        triggerTactile('detent');
+                        moveDockItem(item.id, 1);
+                      }}
+                      aria-label={`${item.label} 右移`}
+                      className="h-7 w-6 rounded-full inline-flex items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink-1)] disabled:opacity-25 cursor-pointer"
+                    >
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
-        </section>
+        </details>
 
         {/* 底部操作 */}
         <div className="flex items-center gap-2.5 pt-1">
@@ -401,6 +430,7 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
             variant="secondary"
             onClick={() => {
               triggerTactile('reset');
+              setClockDigitScale(CLOCK_DIGIT_SCALE_DEFAULT);
               resetLayoutDefaults();
             }}
             title="恢复默认布局与玻璃参数"
