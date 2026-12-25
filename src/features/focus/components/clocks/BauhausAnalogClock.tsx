@@ -37,8 +37,6 @@ export function BauhausAnalogClock({
   phase,
   status,
   isStopwatch,
-  cycleCount,
-  cyclesTotal,
   compact = false,
   onAdjust,
   onSetMinutes,
@@ -204,21 +202,6 @@ export function BauhausAnalogClock({
         <circle cx={CX} cy={CY} r={7} fill="var(--ink-1)" />
         <circle cx={CX} cy={CY} r={3} fill={accentColor} />
       </svg>
-
-      {/* 极简底部周期点 */}
-      {!isStopwatch && (
-        <div className="absolute bottom-[13%] left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 pointer-events-none">
-          {Array.from({ length: cyclesTotal }).map((_, idx) => (
-            <span
-              key={idx}
-              className="h-1.5 w-1.5 rounded-full"
-              style={{
-                backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
-              }}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

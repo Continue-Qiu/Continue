@@ -117,7 +117,7 @@ export function SoundscapeView() {
             声景与氛围
           </h1>
           <p className="text-xs text-[var(--ink-3)] mt-1">
-            10 轨物理建模立体声空间混响实时合成，零外部音频依赖。
+            多轨本地实时合成声场，离线可用。
           </p>
         </div>
 
@@ -298,8 +298,8 @@ export function SoundscapeView() {
               <GlassCard
                 key={channel.id}
                 className={cn(
-                  'p-4 flex items-center gap-3.5 transition-all duration-250',
-                  isPlaying && 'ring-1 ring-[var(--accent)]/35',
+                  'p-4 flex items-center gap-3.5 transition-colors duration-200',
+                  isPlaying && 'border-[var(--accent)]/40',
                 )}
               >
                 <button
@@ -308,9 +308,9 @@ export function SoundscapeView() {
                   aria-label={isActive ? `静音 ${channel.name}` : `开启 ${channel.name}`}
                   title={isActive ? '点击快速静音' : '点击恢复音量'}
                   className={cn(
-                    'group relative h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition-all duration-200 active:scale-[0.86]',
+                    'group relative h-11 w-11 rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-150 active:scale-[0.9]',
                     isPlaying
-                      ? 'bg-[var(--accent-soft)] border border-[var(--accent)]/45 text-[var(--accent)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-6px_var(--accent)]'
+                      ? 'bg-[var(--accent-soft)] border border-[var(--accent)]/40 text-[var(--accent)]'
                       : isActive
                         ? 'surface-panel text-[var(--ink-1)]'
                         : 'surface-well text-[var(--ink-3)] hover:text-[var(--ink-1)]',

@@ -12,8 +12,6 @@ export function VesselClock({
   phase,
   status,
   isStopwatch,
-  cycleCount,
-  cyclesTotal,
   compact = false,
   onAdjust,
 }: ClockFaceProps) {
@@ -96,49 +94,25 @@ export function VesselClock({
             })}
           </svg>
 
-          {/* 居中时间读数（零多余文字） */}
-          <div className="relative z-10 h-full flex flex-col items-center justify-between py-6 px-5 text-center">
-            <span className="h-1.5" />
-
-            <div className="flex flex-col items-center">
-              <div
-                className={cn(
-                  'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] flex items-baseline',
-                  compact ? 'text-[38px]' : 'text-[46px] sm:text-[52px]',
-                )}
-              >
-                {timeParts.map((part, idx) => (
-                  <span key={idx} className="inline-flex items-baseline">
-                    {idx > 0 && (
-                      <span
+          {/* 居中时间读数（零多余文字与圆点） */}
+          <div className="relative z-10 h-full flex items-center justify-center py-6 px-5 text-center">
+            <div
               className={cn(
-                'mx-[1px] text-[var(--ink-3)] font-extralight',
+                'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] flex items-baseline',
+                compact ? 'text-[38px]' : 'text-[46px] sm:text-[52px]',
               )}
-                      >
-                        :
-                      </span>
-                    )}
-                    <span>{part}</span>
-                  </span>
-                ))}
-              </div>
+            >
+              {timeParts.map((part, idx) => (
+                <span key={idx} className="inline-flex items-baseline">
+                  {idx > 0 && (
+                    <span className="mx-[1px] text-[var(--ink-3)] font-extralight">
+                      :
+                    </span>
+                  )}
+                  <span>{part}</span>
+                </span>
+              ))}
             </div>
-
-            {!isStopwatch ? (
-              <div className="flex items-center gap-1.5">
-                {Array.from({ length: cyclesTotal }).map((_, idx) => (
-                  <span
-                    key={idx}
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{
-                      backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
-                    }}
-                  />
-                ))}
-              </div>
-            ) : (
-              <span className="h-1.5" />
-            )}
           </div>
         </div>
       </div>

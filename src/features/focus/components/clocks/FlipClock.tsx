@@ -96,10 +96,7 @@ export function FlipClock({
   formattedTime,
   phase,
   status,
-  progress,
   isStopwatch,
-  cycleCount,
-  cyclesTotal,
   compact = false,
   onAdjust,
 }: ClockFaceProps) {
@@ -158,32 +155,6 @@ export function FlipClock({
             </div>
             <FlipSegment value={parts[1] ?? '00'} compact={compact} />
           </>
-        )}
-      </div>
-
-      {/* 底部极细进度槽与周期点 */}
-      <div className={cn('w-full max-w-[300px] sm:max-w-[340px] space-y-2.5', compact ? 'mt-3' : 'mt-6')}>
-        <div className="h-[3px] w-full rounded-full bg-[var(--surface-3)] overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`,
-              backgroundColor: accentColor,
-            }}
-          />
-        </div>
-        {!isStopwatch && (
-          <div className="flex items-center justify-center gap-1.5">
-            {Array.from({ length: cyclesTotal }).map((_, idx) => (
-              <span
-                key={idx}
-                className="h-1.5 w-1.5 rounded-full"
-                style={{
-                  backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
-                }}
-              />
-            ))}
-          </div>
         )}
       </div>
     </div>

@@ -5,6 +5,7 @@ import {
   LayoutGrid,
   Minus,
   Plus,
+  RefreshCw,
   Trash2,
   Upload,
   Volume2,
@@ -33,6 +34,13 @@ import {
   parseBackupFile,
 } from '@/infrastructure/storage/localRepository';
 import { platform } from '@/platform';
+import {
+  RELEASES_LATEST_PAGE,
+  compareSemver,
+  fetchLatestRelease,
+  triggerLatestInstall,
+  type LatestReleaseInfo,
+} from '@/platform/appUpdater';
 import { Button } from '@/shared/components/Button';
 import { GlassCard } from '@/shared/components/GlassCard';
 import { MotionIcon } from '@/shared/components/MotionIcon';
@@ -87,9 +95,9 @@ function ToggleRow({
           onToggle();
         }}
         className={cn(
-          'relative h-6 w-11 rounded-full shrink-0 cursor-pointer border transition-all duration-250 active:scale-92',
+          'relative h-6 w-11 rounded-full shrink-0 cursor-pointer border transition-colors duration-200 active:scale-95',
           checked
-            ? 'bg-[var(--accent)] border-[var(--accent)] shadow-[0_0_12px_-3px_var(--accent)]'
+            ? 'bg-[var(--accent)] border-[var(--accent)]'
             : 'surface-well border-[var(--hairline-strong)]',
         )}
       >
@@ -165,6 +173,14 @@ export function SettingsView() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [layoutStudioOpen, setLayoutStudioOpen] = useState(false);
+  const [versionSheetOpen, setVersionSheetOpen] = useState(false);
+  const [updateState, setUpdateState] = useState<
+    | { phase: 'idle' }
+    | { phase: 'checking' }
+    | { phase: 'installing'; release: LatestReleaseInfo }
+    | { phase: 'ready'; release: LatestReleaseInfo; hasNewer: boolean; hint?: string }
+    | { phase: 'error'; message: string }
+  >({ phase: 'idle' });
   const [previewBursts, setPreviewBursts] = useState<Partial<Record<SoundProfileId, number>>>({});
 
   const theme = useSettingsStore((state) => state.theme);
@@ -272,6 +288,77 @@ export function SettingsView() {
     window.setTimeout(() => {
       playChime('start', id);
     }, 240);
+  };
+
+  const launchLatestInstall = async (release: LatestReleaseInfo) => {
+    setUpdateState({ phase: 'installing', release });
+    try {
+      const outcome = await triggerLatestInstall(release);
+      if (outcome === 'permission_required') {
+        setUpdateState({
+          phase: 'ready',
+          release,
+          hasNewer: compareSemver(release.version, version) > 0,
+          hint: '请在系统设置中允许「安装未知应用」后，再次点击立即安装。',
+        });
+        return;
+      }
+      if (outcome === 'launched') {
+        setUpdateState({
+          phase: 'ready',
+          release,
+          hasNewer: compareSemver(release.version, version) > 0,
+          hint: '已拉起系统安装程序。',
+        });
+        return;
+      }
+      if (outcome === 'browser_download') {
+        setUpdateState({
+          phase: 'ready',
+          release,
+          hasNewer: compareSemver(release.version, version) > 0,
+          hint: '已自动开始下载最新安装包，请在浏览器下载完成后点击安装。',
+        });
+        return;
+      }
+      setUpdateState({
+        phase: 'ready',
+        release,
+        hasNewer: compareSemver(release.version, version) > 0,
+        hint: '已打开发行页面，可手动下载最新版安装包。',
+      });
+    } catch {
+      setUpdateState({
+        phase: 'ready',
+        release,
+        hasNewer: compareSemver(release.version, version) > 0,
+        hint: '自动拉起安装失败，请点击下方按钮前往发布页下载。',
+      });
+    }
+  };
+
+  const handleCheckAndInstallVersion = async () => {
+    triggerTactile('press');
+    setVersionSheetOpen(true);
+    setUpdateState({ phase: 'checking' });
+    try {
+      const release = await fetchLatestRelease();
+      const hasNewer = compareSemver(release.version, version) > 0;
+      if (hasNewer && release.apkUrl) {
+        await launchLatestInstall(release);
+        return;
+      }
+      if (release.apkUrl) {
+        await launchLatestInstall(release);
+        return;
+      }
+      setUpdateState({ phase: 'ready', release, hasNewer });
+    } catch {
+      setUpdateState({
+        phase: 'error',
+        message: '获取最新版本信息失败，请检查网络连接或前往 GitHub 发布页查看。',
+      });
+    }
   };
 
   const envItems = [
@@ -686,16 +773,109 @@ export function SettingsView() {
       </SettingsDisclosure>
 
       <footer className="border-t border-[var(--hairline)] px-0.5 pt-4 text-xs text-[var(--ink-3)]" aria-labelledby="about-heading">
-        <h2 id="about-heading" className="text-sm font-semibold text-[var(--ink-1)]">关于</h2>
-        <p className="mt-1">Continue（专注） · v{version}</p>
-         <p className="mt-1">本地优先的专注计时与声景工作台。</p>
-         <p className="mt-1">无需账号。记录与偏好保存在此设备，可在「数据与备份」中导出。</p>
-         <div className="mt-3 flex flex-wrap gap-4">
-           <a className="underline" href="https://github.com/Continue-Qiu/Continue" target="_blank" rel="noreferrer">项目主页</a>
-           <a className="underline" href="https://github.com/Continue-Qiu/Continue/releases/latest" target="_blank" rel="noreferrer">查看更新</a>
-           <a className="underline" href="https://github.com/Continue-Qiu/Continue/issues" target="_blank" rel="noreferrer">反馈问题</a>
-         </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 id="about-heading" className="text-sm font-semibold text-[var(--ink-1)]">关于</h2>
+            <p className="mt-1">Continue（专注） · v{version}</p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleCheckAndInstallVersion()}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            查看版本
+          </Button>
+        </div>
+        <p className="mt-1.5">本地优先的专注计时与声景工作台，记录与偏好仅保存在此设备。</p>
+        <div className="mt-3 flex flex-wrap gap-4">
+          <a className="underline hover:text-[var(--ink-1)]" href="https://github.com/Continue-Qiu/Continue" target="_blank" rel="noreferrer">项目主页</a>
+          <a className="underline hover:text-[var(--ink-1)]" href={RELEASES_LATEST_PAGE} target="_blank" rel="noreferrer">发行版本</a>
+          <a className="underline hover:text-[var(--ink-1)]" href="https://github.com/Continue-Qiu/Continue/issues" target="_blank" rel="noreferrer">反馈问题</a>
+        </div>
       </footer>
+
+      <Sheet
+        open={versionSheetOpen}
+        onClose={() => setVersionSheetOpen(false)}
+        title="版本与更新"
+        subtitle={`当前安装版本：v${version}`}
+      >
+        <div className="space-y-4">
+          {updateState.phase === 'checking' && (
+            <div className="rounded-xl surface-well p-4 text-xs text-[var(--ink-2)] flex items-center gap-2.5">
+              <RefreshCw className="h-4 w-4 animate-spin text-[var(--accent)] shrink-0" />
+              <span>正在查询最新版本并准备安装…</span>
+            </div>
+          )}
+
+          {updateState.phase === 'installing' && (
+            <div className="rounded-xl surface-well p-4 text-xs text-[var(--ink-1)] flex items-center gap-2.5">
+              <Download className="h-4 w-4 animate-pulse text-[var(--accent)] shrink-0" />
+              <span>正在拉起 {updateState.release.tagName} 安装程序，请稍候…</span>
+            </div>
+          )}
+
+          {updateState.phase === 'error' && (
+            <div className="space-y-3">
+              <div className="rounded-xl surface-well p-4 text-xs text-[var(--danger)]">
+                {updateState.message}
+              </div>
+              <Button
+                variant="primary"
+                className="w-full"
+                onClick={() => window.open(RELEASES_LATEST_PAGE, '_blank', 'noopener,noreferrer')}
+              >
+                前往打开发布页
+              </Button>
+            </div>
+          )}
+
+          {updateState.phase === 'ready' && (
+            <div className="space-y-3">
+              <div className="rounded-xl surface-well p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-[var(--ink-1)]">
+                    {updateState.release.name}
+                  </span>
+                  <span className="text-[11px] font-mono text-[var(--ink-2)]">
+                    {updateState.hasNewer ? '发现新版本' : '已是最新'}
+                  </span>
+                </div>
+                {updateState.hint && (
+                  <p className="text-xs text-[var(--accent-break)]">{updateState.hint}</p>
+                )}
+                {updateState.release.notes && (
+                  <p className="text-xs text-[var(--ink-3)] whitespace-pre-line line-clamp-6 leading-relaxed">
+                    {updateState.release.notes}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {updateState.release.apkUrl && (
+                  <Button
+                    variant="primary"
+                    className="flex-1"
+                    onClick={() => void launchLatestInstall(updateState.release)}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    立即安装 {updateState.release.tagName}
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    window.open(updateState.release.htmlUrl || RELEASES_LATEST_PAGE, '_blank', 'noopener,noreferrer')
+                  }
+                >
+                  打开发布页
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Sheet>
 
       <Sheet
         open={confirmResetOpen}

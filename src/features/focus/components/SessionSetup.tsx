@@ -93,9 +93,13 @@ export function SessionSheet({
 }: SessionSheetProps) {
   const activeTagId = useFocusStore((state) => state.activeTagId);
   const intention = useFocusStore((state) => state.intention);
+  const durationMs = useFocusStore((state) => state.snapshot.durationMs);
+  const adjustDuration = useFocusStore((state) => state.adjustDuration);
+  const setDurationMinutes = useFocusStore((state) => state.setDurationMinutes);
   const setActiveTag = useFocusStore((state) => state.setActiveTag);
   const setIntention = useFocusStore((state) => state.setIntention);
   const modeMeta = FOCUS_MODES.find((item) => item.id === mode) ?? FOCUS_MODES[0];
+  const currentMinutes = Math.max(1, Math.round(durationMs / 60_000));
 
   return (
     <Sheet open={open} onClose={onClose} title="本次专注" subtitle="设定节奏，写下此刻要做的一件事。">
@@ -117,6 +121,55 @@ export function SessionSheet({
             />
           </div>
         </section>
+
+        {!locked && !modeMeta.isStopwatch && (
+          <section>
+            <div className="flex items-baseline justify-between mb-2.5">
+              <span className="text-[11px] font-medium text-[var(--ink-3)]">时长调整</span>
+              <span className="text-[11px] tabular-nums text-[var(--ink-2)]">{currentMinutes} 分钟</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerTactile('detent');
+                  adjustDuration(-5);
+                }}
+                className="h-8 px-3 rounded-lg text-xs border border-[var(--hairline)] text-[var(--ink-2)] hover:bg-[var(--surface-2)] cursor-pointer"
+              >
+                -5m
+              </button>
+              {[15, 25, 35, 50].map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => {
+                    triggerTactile('detent');
+                    setDurationMinutes(mins);
+                  }}
+                  className={cn(
+                    'h-8 px-3 rounded-lg text-xs border cursor-pointer tabular-nums transition-colors',
+                    currentMinutes === mins
+                      ? 'border-[var(--hairline-strong)] bg-[var(--surface-2)] text-[var(--ink-1)] font-medium'
+                      : 'border-[var(--hairline)] text-[var(--ink-2)] hover:bg-[var(--surface-2)]',
+                  )}
+                >
+                  {mins}m
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerTactile('detent');
+                  adjustDuration(5);
+                }}
+                className="h-8 px-3 rounded-lg text-xs border border-[var(--hairline)] text-[var(--ink-2)] hover:bg-[var(--surface-2)] cursor-pointer"
+              >
+                +5m
+              </button>
+            </div>
+          </section>
+        )}
 
         <section>
           <div className="text-[11px] font-medium text-[var(--ink-3)] mb-2.5">分类标签</div>
@@ -145,6 +198,55 @@ export function SessionSheet({
             })}
           </div>
         </section>
+
+        {!locked && !modeMeta.isStopwatch && (
+          <section>
+            <div className="flex items-baseline justify-between mb-2.5">
+              <span className="text-[11px] font-medium text-[var(--ink-3)]">时长调整</span>
+              <span className="text-[11px] tabular-nums text-[var(--ink-2)]">{currentMinutes} 分钟</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerTactile('detent');
+                  adjustDuration(-5);
+                }}
+                className="h-8 px-3 rounded-lg text-xs border border-[var(--hairline)] text-[var(--ink-2)] hover:bg-[var(--surface-2)] cursor-pointer"
+              >
+                -5m
+              </button>
+              {[15, 25, 35, 50].map((mins) => (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => {
+                    triggerTactile('detent');
+                    setDurationMinutes(mins);
+                  }}
+                  className={cn(
+                    'h-8 px-3 rounded-lg text-xs border cursor-pointer tabular-nums transition-colors',
+                    currentMinutes === mins
+                      ? 'border-[var(--hairline-strong)] bg-[var(--surface-2)] text-[var(--ink-1)] font-medium'
+                      : 'border-[var(--hairline)] text-[var(--ink-2)] hover:bg-[var(--surface-2)]',
+                  )}
+                >
+                  {mins}m
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  triggerTactile('detent');
+                  adjustDuration(5);
+                }}
+                className="h-8 px-3 rounded-lg text-xs border border-[var(--hairline)] text-[var(--ink-2)] hover:bg-[var(--surface-2)] cursor-pointer"
+              >
+                +5m
+              </button>
+            </div>
+          </section>
+        )}
 
         <section>
           <label

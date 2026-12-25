@@ -151,7 +151,7 @@ npm run preview
 | `npm test` | Vitest 单元测试：计时状态机、统计、表盘预设、声景、视口与定制能力 |
 | `npm run build` | 生成 Web / PWA 生产资源与 Service Worker |
 
-历史发布的工程验证见 [v1.3.0 项目报告](docs/server-and-project-research-report.md)；当前版本功能与验证记录见 [v1.6.0 发布说明](releases/RELEASE_NOTES_v1.6.0.md)。
+历史发布的工程验证见 [v1.3.0 项目报告](docs/server-and-project-research-report.md)；当前版本功能与验证记录见 [v1.6.1 发布说明](releases/RELEASE_NOTES_v1.6.1.md)。
 
 ### 构建 Android 签名包
 
@@ -222,6 +222,7 @@ Continue/
 - [**v1.5.0 发布说明**](releases/RELEASE_NOTES_v1.5.0.md)：纯色同系慢流背景引擎、iOS StandBy 风格待机巨幕表盘与一键待机体验预设。
 - [**v1.5.1 发布说明**](releases/RELEASE_NOTES_v1.5.1.md)：默认哑光材质、全局字体与导航修复、专注纯时无字。
 - [**v1.6.0 发布说明**](releases/RELEASE_NOTES_v1.6.0.md)：默认待机巨幕、数字定制、背景提速与实景视频重制。
+- [**v1.6.1 发布说明**](releases/RELEASE_NOTES_v1.6.1.md)：设置关于自动拉起安装最新版、专注主页无进度条与圆点、无操作自动吸附与防视觉疲劳优化。
 - [全部历史版本](https://github.com/Continue-Qiu/Continue/releases)：每个版本的 Release 附件与更新记录。
 
 ### 版本路线
@@ -236,7 +237,8 @@ Continue/
 | v1.4.0 | 场景联动、专注声景轮盘、极简/默认/自定义、字体与关于 |
 | v1.5.0 | 纯色流动背景引擎（mono-flow）、iOS StandBy 超大数字表盘与待机巨幕体验预设 |
 | v1.5.1 | 默认哑光材质、全局字体与导航修复、专注纯时无字 |
-| **v1.6.0** | **待机巨幕设为默认、数字样式与颜色定制、背景流动加强、移除丝绒、八段 1080p 实景视频与背景流速** |
+| v1.6.0 | 待机巨幕设为默认、数字样式与颜色定制、背景流动加强、移除丝绒、八段 1080p 实景视频与背景流速 |
+| **v1.6.1** | **设置关于自动拉起最新版安装、专注主页无进度条与圆点、无操作自动吸附与防视觉疲劳优化** |
 
 > 当前交付范围为 Web、PWA 与 Android。架构为 iOS / Tauri 桌面封装预留了边界，但这两个目标尚未包含在本仓库的已发布构建中；云端同步同样不属于当前版本功能。
 

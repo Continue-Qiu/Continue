@@ -40,6 +40,8 @@ interface FocusState {
   zenMode: boolean;
   /** 专注运行态的 HUD 显隐（自动隐藏 + 点击唤醒） */
   hudAwake: boolean;
+  /** 空闲态无操作自动边缘吸附 */
+  idleSnapped: boolean;
   start: (nowMs?: number) => void;
   pause: (nowMs?: number) => void;
   resume: (nowMs?: number) => void;
@@ -54,6 +56,7 @@ interface FocusState {
   setZenMode: (zen: boolean) => void;
   toggleZenMode: () => void;
   setHudAwake: (awake: boolean) => void;
+  setIdleSnapped: (snapped: boolean) => void;
   syncCustomDurations: () => void;
   completeCurrentPhase: (nowMs?: number) => {
     kind: 'focus' | 'break' | 'tooShort';
@@ -105,46 +108,47 @@ export const useFocusStore = create<FocusState>((set, get) => ({
   pendingReview: null,
   zenMode: false,
   hudAwake: true,
+  idleSnapped: false,
 
   start: (nowMs = Date.now()) => {
     const state = get();
     const nextSnapshot = startTimer(state.snapshot, nowMs);
     const sessionStartIso =
       state.snapshot.status === 'idle' ? new Date(nowMs).toISOString() : state.sessionStartIso;
-    set({ snapshot: nextSnapshot, sessionStartIso, hudAwake: true });
+    set({ snapshot: nextSnapshot, sessionStartIso, hudAwake: false, idleSnapped: false });
     persistFocusMeta(get());
   },
 
   pause: (nowMs = Date.now()) => {
     const nextSnapshot = pauseTimer(get().snapshot, nowMs);
-    set({ snapshot: nextSnapshot, hudAwake: true });
+    set({ snapshot: nextSnapshot, hudAwake: true, idleSnapped: false });
     persistFocusMeta(get());
   },
 
   resume: (nowMs = Date.now()) => {
     const nextSnapshot = resumeTimer(get().snapshot, nowMs);
-    set({ snapshot: nextSnapshot, hudAwake: true });
+    set({ snapshot: nextSnapshot, hudAwake: false, idleSnapped: false });
     persistFocusMeta(get());
   },
 
   reset: () => {
     const customDurations = useSettingsStore.getState().customDurations;
     const nextSnapshot = resetTimer(get().snapshot, customDurations);
-    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true, idleSnapped: false });
     persistFocusMeta(get());
   },
 
   skip: () => {
     const customDurations = useSettingsStore.getState().customDurations;
     const nextSnapshot = skipPhase(get().snapshot, customDurations);
-    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true, idleSnapped: false });
     persistFocusMeta(get());
   },
 
   selectMode: (mode) => {
     const customDurations = useSettingsStore.getState().customDurations;
     const nextSnapshot = createInitialTimer(mode, customDurations, 'focus', 0);
-    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true, idleSnapped: false });
     persistFocusMeta(get());
   },
 
@@ -156,7 +160,7 @@ export const useFocusStore = create<FocusState>((set, get) => ({
       phase,
       get().snapshot.completedFocusInCycle,
     );
-    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true });
+    set({ snapshot: nextSnapshot, sessionStartIso: null, hudAwake: true, idleSnapped: false });
     persistFocusMeta(get());
   },
 
@@ -182,10 +186,11 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     persistFocusMeta(get());
   },
 
-  setZenMode: (zenMode) => set({ zenMode, hudAwake: !zenMode }),
+  setZenMode: (zenMode) => set({ zenMode, hudAwake: !zenMode, idleSnapped: false }),
   toggleZenMode: () =>
-    set((state) => ({ zenMode: !state.zenMode, hudAwake: state.zenMode })),
+    set((state) => ({ zenMode: !state.zenMode, hudAwake: state.zenMode, idleSnapped: false })),
   setHudAwake: (hudAwake) => set({ hudAwake }),
+  setIdleSnapped: (idleSnapped) => set({ idleSnapped }),
 
   syncCustomDurations: () => {
     const state = get();

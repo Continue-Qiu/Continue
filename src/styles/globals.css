@@ -1121,7 +1121,6 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   margin-left: -1.75px;
   border-radius: 9999px;
   background: currentColor;
-  box-shadow: 0 0 6px currentColor;
 }
 
 /* ============================================================
@@ -1350,6 +1349,8 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   font-feature-settings: "tnum" 1;
   letter-spacing: -0.042em;
   line-height: 0.88;
+  /* 防视觉疲劳：深色模式下略降纯白眩光，浅色模式下保持温润高对比 */
+  opacity: 0.94;
 }
 
 .standby-preview-digits {

@@ -72,12 +72,9 @@ export function ClockFacePreview({ id, active }: { id: ClockFaceId; active: bool
   if (id === 'editorial') {
     return (
       <svg viewBox="0 0 80 48" className="w-full h-12" aria-hidden="true">
-        <text x="40" y="27" textAnchor="middle" fill="var(--ink-1)" fontSize="19" fontWeight="300" letterSpacing="-0.5">
+        <text x="40" y="30" textAnchor="middle" fill="var(--ink-1)" fontSize="19" fontWeight="300" letterSpacing="-0.5">
           25:00
         </text>
-        <line x1="14" y1="36" x2="66" y2="36" stroke={dim} strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="14" y1="36" x2="43" y2="36" stroke={accent} strokeWidth="1.8" strokeLinecap="round" />
-        <circle cx="43" cy="36" r="2.4" fill={accent} />
       </svg>
     );
   }
@@ -119,30 +116,28 @@ export function ClockFacePreview({ id, active }: { id: ClockFaceId; active: bool
       <svg viewBox="0 0 80 48" className="w-full h-12" aria-hidden="true">
         <text
           x="39"
-          y="29"
+          y="31"
           textAnchor="end"
           fill="var(--ink-1)"
-          fontSize="21"
+          fontSize="22"
           fontWeight="800"
           letterSpacing="-0.8"
         >
           25
         </text>
-        <circle cx="41.5" cy="18.5" r="1.35" fill={accent} />
-        <circle cx="41.5" cy="25.5" r="1.35" fill={accent} />
+        <circle cx="41.5" cy="20.5" r="1.35" fill={accent} />
+        <circle cx="41.5" cy="27.5" r="1.35" fill={accent} />
         <text
           x="44"
-          y="29"
+          y="31"
           textAnchor="start"
           fill={accent}
-          fontSize="21"
+          fontSize="22"
           fontWeight="800"
           letterSpacing="-0.8"
         >
           00
         </text>
-        <rect x="22" y="37" width="36" height="2.4" rx="1.2" fill={dim} />
-        <rect x="22" y="37" width="22" height="2.4" rx="1.2" fill={accent} />
       </svg>
     );
   }

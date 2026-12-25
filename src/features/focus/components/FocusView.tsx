@@ -7,7 +7,6 @@ import {
   PictureInPicture2,
   Play,
   RotateCcw,
-  SkipForward,
   SlidersHorizontal,
   Watch,
   Wind,
@@ -39,8 +38,8 @@ interface FocusViewProps {
   effectiveNav: EffectiveNavLayout;
 }
 
-const AUTO_HIDE_AFTER_START_MS = 2200;
-const AUTO_HIDE_AFTER_WAKE_MS = 4500;
+const AUTO_HIDE_AFTER_WAKE_MS = 2800;
+const AUTO_SNAP_IDLE_MS = 3200;
 
 function resolveStagePadding(
   formFactor: DeviceFormFactor,
@@ -120,7 +119,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const soundSheetTrigger = useRef<HTMLButtonElement | null>(null);
   const [sessionSheetOpen, setSessionSheetOpen] = useState(false);
   const [layoutSheetOpen, setLayoutSheetOpen] = useState(false);
-  const [rippleNonce, setRippleNonce] = useState(0);
   const [primaryBurst, setPrimaryBurst] = useState(0);
 
   const snapshot = useFocusStore((state) => state.snapshot);
@@ -128,11 +126,12 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const setZenMode = useFocusStore((state) => state.setZenMode);
   const hudAwake = useFocusStore((state) => state.hudAwake);
   const setHudAwake = useFocusStore((state) => state.setHudAwake);
+  const idleSnapped = useFocusStore((state) => state.idleSnapped);
+  const setIdleSnapped = useFocusStore((state) => state.setIdleSnapped);
   const start = useFocusStore((state) => state.start);
   const pause = useFocusStore((state) => state.pause);
   const resume = useFocusStore((state) => state.resume);
   const reset = useFocusStore((state) => state.reset);
-  const skip = useFocusStore((state) => state.skip);
   const selectMode = useFocusStore((state) => state.selectMode);
   const selectPhase = useFocusStore((state) => state.selectPhase);
   const adjustDuration = useFocusStore((state) => state.adjustDuration);
@@ -166,13 +165,21 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   const anySheetOpen =
     breathingOpen || clockPickerOpen || soundSheetOpen || sessionSheetOpen || layoutSheetOpen;
 
-  // 自动隐藏定时器
+  // 自动隐藏（专注运行态）与无操作自动吸附（空闲态）
   const hideTimerRef = useRef<number | null>(null);
+  const snapTimerRef = useRef<number | null>(null);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current !== null) {
       window.clearTimeout(hideTimerRef.current);
       hideTimerRef.current = null;
+    }
+  }, []);
+
+  const clearSnapTimer = useCallback(() => {
+    if (snapTimerRef.current !== null) {
+      window.clearTimeout(snapTimerRef.current);
+      snapTimerRef.current = null;
     }
   }, []);
 
@@ -188,34 +195,86 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
     [clearHideTimer, setHudAwake],
   );
 
+  const scheduleIdleSnap = useCallback(() => {
+    clearSnapTimer();
+    snapTimerRef.current = window.setTimeout(() => {
+      const st = useFocusStore.getState();
+      if (st.snapshot.status !== 'running' && !st.zenMode) {
+        setIdleSnapped(true);
+      }
+    }, AUTO_SNAP_IDLE_MS);
+  }, [clearSnapTimer, setIdleSnapped]);
+
   useEffect(() => {
-    if (!isRunning) {
-      clearHideTimer();
-      if (!zenMode) setHudAwake(true);
+    if (isRunning) {
+      clearSnapTimer();
+      setIdleSnapped(false);
+      if (anySheetOpen) {
+        clearHideTimer();
+        setHudAwake(true);
+        return;
+      }
+      if (hudAwake) {
+        scheduleAutoHide(AUTO_HIDE_AFTER_WAKE_MS);
+      }
+      return clearHideTimer;
+    }
+
+    clearHideTimer();
+    if (!zenMode) setHudAwake(true);
+
+    if (anySheetOpen || zenMode) {
+      clearSnapTimer();
+      setIdleSnapped(false);
       return;
     }
-    if (anySheetOpen) {
+
+    scheduleIdleSnap();
+    return () => {
       clearHideTimer();
-      setHudAwake(true);
-      return;
-    }
-    scheduleAutoHide(AUTO_HIDE_AFTER_START_MS);
-    return clearHideTimer;
-  }, [isRunning, anySheetOpen, zenMode, clearHideTimer, scheduleAutoHide, setHudAwake]);
+      clearSnapTimer();
+    };
+  }, [
+    isRunning,
+    hudAwake,
+    anySheetOpen,
+    zenMode,
+    clearHideTimer,
+    clearSnapTimer,
+    scheduleAutoHide,
+    scheduleIdleSnap,
+    setHudAwake,
+    setIdleSnapped,
+  ]);
 
   const wakeHud = useCallback(() => {
     if (anySheetOpen) return;
     if (zenMode) {
       setZenMode(false);
       setHudAwake(true);
+      setIdleSnapped(false);
       return;
     }
-    if (!isRunning) return;
+    if (!isRunning) {
+      setIdleSnapped(false);
+      scheduleIdleSnap();
+      return;
+    }
     setHudAwake(true);
     scheduleAutoHide(AUTO_HIDE_AFTER_WAKE_MS);
-  }, [isRunning, anySheetOpen, zenMode, setZenMode, scheduleAutoHide, setHudAwake]);
+  }, [
+    isRunning,
+    anySheetOpen,
+    zenMode,
+    setZenMode,
+    scheduleAutoHide,
+    scheduleIdleSnap,
+    setHudAwake,
+    setIdleSnapped,
+  ]);
 
   const hudVisible = !isRunning ? !zenMode : hudAwake || anySheetOpen;
+  const dockSnapped = !isRunning && !zenMode && !anySheetOpen && idleSnapped;
 
   const handlePrimaryAction = () => {
     setPrimaryBurst((n) => n + 1);
@@ -226,12 +285,10 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
     }
     if (isPaused) {
       resume();
-      setRippleNonce((n) => n + 1);
       triggerTactile('press');
       return;
     }
     start();
-    setRippleNonce((n) => n + 1);
     triggerTactile('press');
     if (soundChimeEnabled) playChime('start');
   };
@@ -432,66 +489,65 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
   );
 
   const activeLeftGroup = (
-    <>
-      {renderCustomDockItem('sound')}
-      <DockButton
-        label="重置计时"
-        title="重置 (R)"
-        motion="spin-ccw"
-        onClick={() => {
-          reset();
-          triggerTactile('reset');
-        }}
-        icon={<RotateCcw className="h-[18px] w-[18px]" />}
-      />
-    </>
+    <DockButton
+      label="重置计时"
+      title="重置 (R)"
+      motion="spin-ccw"
+      onClick={() => {
+        reset();
+        triggerTactile('reset');
+      }}
+      icon={<RotateCcw className="h-[18px] w-[18px]" />}
+    />
   );
 
-  const activeRightGroup = (
-    <>
-      {view.isStopwatch ? (
-        <DockButton
-          label="结束并记录心流"
-          motion="pop"
-          onClick={handleCompleteFlow}
-          icon={<Check className="h-[18px] w-[18px] text-[var(--accent-break)]" />}
-        />
-      ) : (
-        <DockButton
-          label="跳过当前阶段"
-          motion="pop"
-          onClick={() => {
-            skip();
-            triggerTactile('detent');
-          }}
-          icon={<SkipForward className="h-[18px] w-[18px]" />}
-        />
-      )}
-      {renderCustomDockItem('clock')}
-    </>
-  );
+  const activeRightGroup = view.isStopwatch ? (
+    <DockButton
+      label="结束并记录"
+      motion="pop"
+      onClick={handleCompleteFlow}
+      icon={<Check className="h-[18px] w-[18px] text-[var(--accent-break)]" />}
+    />
+  ) : null;
 
   const dock = showFocusDock ? (
     <div className="relative flex items-center justify-center">
       <div
         className={cn(
-          'focus-dock inline-flex items-center gap-0.5 p-1.5 rounded-full transition-all duration-500 ease-out max-w-[95vw]',
-          hudVisible
-            ? 'opacity-100 translate-y-0 scale-100'
-            : 'opacity-0 translate-y-4 scale-[0.96] pointer-events-none',
+          'focus-dock inline-flex items-center gap-0.5 p-1.5 rounded-full transition-all duration-450 ease-out max-w-[95vw]',
+          !hudVisible || dockSnapped
+            ? 'opacity-0 translate-y-6 scale-[0.94] pointer-events-none'
+            : 'opacity-100 translate-y-0 scale-100',
         )}
       >
         {isIdle ? idleLeftNodes : activeLeftGroup}
         {primaryButton}
         {isIdle ? idleRightNodes : activeRightGroup}
       </div>
+
+      {/* 空闲态无操作自动吸附至底缘的极细磁吸把手（轻触或悬停立即弹回） */}
+      {dockSnapped && !isRunning && (
+        <button
+          type="button"
+          aria-label="展开控制栏"
+          onPointerEnter={wakeHud}
+          onClick={(event) => {
+            event.stopPropagation();
+            wakeHud();
+          }}
+          className="fixed bottom-1.5 left-1/2 -translate-x-1/2 z-40 flex items-center justify-center h-6 w-20 cursor-pointer"
+        >
+          <span className="h-[3.5px] w-11 rounded-full bg-[var(--ink-3)]/45 transition-all hover:w-14 hover:bg-[var(--ink-2)]" />
+        </button>
+      )}
     </div>
   ) : (
-    // 当用户手动隐藏了底部胶囊 Dock 时，保留主控轻触胶囊与右上定制入口，永不死锁
     <div
       className={cn(
-        'flex items-center gap-2 transition-all duration-500',
-        hudVisible ? 'opacity-100' : 'opacity-0 pointer-events-none',
+        'flex items-center gap-2 transition-all duration-450',
+        !hudVisible || dockSnapped
+          ? 'opacity-0 translate-y-5 pointer-events-none'
+          : 'opacity-100 translate-y-0',
       )}
     >
       {primaryButton}
@@ -503,8 +559,6 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
       />
     </div>
   );
-
-  const statusLine = null;
 
   const clock = (compact: boolean) => (
     <ClockFaceRenderer
@@ -552,24 +606,18 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
 
   const interactionHandlers = {
     onPointerDown: () => {
-      if (zenMode) {
-        wakeHud();
-        return;
-      }
-      if (isRunning && !hudAwake) {
-        wakeHud();
-      } else if (isRunning && hudAwake) {
-        scheduleAutoHide(AUTO_HIDE_AFTER_WAKE_MS);
-      }
+      wakeHud();
     },
     onMouseMove: (event: React.MouseEvent) => {
       if (
         isDesktop &&
-        isRunning &&
         (Math.abs(event.movementX) > 2 || Math.abs(event.movementY) > 2)
       ) {
         wakeHud();
       }
+    },
+    onWheel: () => {
+      wakeHud();
     },
   };
 
@@ -581,17 +629,10 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
         className="relative flex flex-row items-center justify-center gap-6 lg:gap-10 h-full min-h-full w-full px-5 py-3"
       >
         <div className="relative shrink-0">
-          {rippleNonce > 0 && (
-            <span
-              key={rippleNonce}
-              className="start-ripple pointer-events-none absolute inset-0 rounded-full border border-[var(--accent)]/60"
-            />
-          )}
           {clock(true)}
         </div>
 
         <div className="flex flex-col items-center gap-5 min-w-[240px] max-w-[340px]">
-          {statusLine}
           {dock}
         </div>
 
@@ -602,40 +643,26 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
 
   const padding = resolveStagePadding(formFactor, effectiveNav);
 
-  // 2. 专注主舞台（无论极简、默认或分栏设定，专注主页均严格不显示任何文字，仅保留时间与图标控制）
+  // 2. 专注主舞台（无论极简、默认或分栏设定，专注主页均严格不显示任何文字、进度条或圆点）
   return (
     <div {...interactionHandlers} className="flex h-full min-h-full w-full justify-center">
       <div
         className="relative flex-1 flex flex-col items-center justify-between h-full min-h-full px-4"
         style={{ paddingTop: padding.top, paddingBottom: padding.bottom }}
       >
-        {/* 顶部：一行细字状态（支持在布局工坊中按需隐藏） */}
-        <header
-          className={cn(
-            'shrink-0 flex items-center justify-center w-full',
-            isLandscapePhone ? 'h-6' : 'h-10',
-          )}
-        >
-          {statusLine}
-        </header>
+        <div className={cn('shrink-0 w-full', isLandscapePhone ? 'h-4' : 'h-8')} />
 
-        {/* 中央：放大的主视觉钟表 */}
+        {/* 中央：主视觉钟表（零文字、零进度条、零多余圆点） */}
         <div
           className={cn(
             'relative flex-1 min-h-0 w-full flex items-center justify-center',
             isLandscapePhone ? 'py-0.5' : 'py-2 sm:py-4',
           )}
         >
-          {rippleNonce > 0 && (
-            <span
-              key={rippleNonce}
-              className="start-ripple pointer-events-none absolute w-[300px] h-[300px] sm:w-[420px] sm:h-[420px] rounded-full border border-[var(--accent)]/55"
-            />
-          )}
           {clock(false)}
         </div>
 
-        {/* 底部：液态玻璃悬浮胶囊 Dock */}
+        {/* 底部：控制胶囊（无操作自动吸附至底缘，专注运行时完全退隐） */}
         <footer className="shrink-0 w-full flex justify-center">{dock}</footer>
 
         {sheets}

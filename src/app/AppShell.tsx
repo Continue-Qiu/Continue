@@ -72,7 +72,7 @@ export function AppShell() {
 
   const navPosition = useSettingsStore((state) => state.navPosition);
   const zenMode = useFocusStore((state) => state.zenMode);
-  const hudAwake = useFocusStore((state) => state.hudAwake);
+  const idleSnapped = useFocusStore((state) => state.idleSnapped);
   const setZenMode = useFocusStore((state) => state.setZenMode);
   const setHudAwake = useFocusStore((state) => state.setHudAwake);
   const snapshot = useFocusStore((state) => state.snapshot);
@@ -141,7 +141,7 @@ export function AppShell() {
     };
   }, [setZenMode]);
 
-  const navFadedOut = activeTab === 'focus' && (zenMode || (timerRunning && !hudAwake));
+  const navFadedOut = activeTab === 'focus' && (zenMode || idleSnapped || timerRunning);
   const isTabletPortrait = profile.formFactor === 'tablet' && !profile.isLandscape;
 
   // 支持用户强制指定任意导航位置，也支持三端自适应
@@ -248,7 +248,7 @@ export function AppShell() {
                   </MotionIcon>
                   <span>{item.label}</span>
                   {item.id === 'sound' && soundEnabled && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-break)]" />
                   )}
                 </button>
               );
@@ -352,10 +352,10 @@ export function AppShell() {
                     <div className="relative">
                       <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.15 : 1.65} />
                       {item.id === 'sound' && soundEnabled && (
-                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)]" />
                       )}
                       {item.id === 'focus' && timerRunning && activeTab !== 'focus' && (
-                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                       )}
                     </div>
                   </MotionIcon>
@@ -551,10 +551,10 @@ export function AppShell() {
                     <div className="relative">
                       <Icon className="h-[19px] w-[19px]" strokeWidth={active ? 2.15 : 1.65} />
                       {item.id === 'sound' && soundEnabled && (
-                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)] shadow-[0_0_6px_var(--accent-break)]" />
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent-break)]" />
                       )}
                       {item.id === 'focus' && timerRunning && activeTab !== 'focus' && (
-                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                        <span className="absolute -top-0.5 -right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                       )}
                     </div>
                   </MotionIcon>

@@ -14,13 +14,10 @@ import { cn } from '@/shared/utils/cn';
  */
 export function StandByClock({
   formattedTime,
-  progress,
   phase,
   phaseLabel,
   status,
   isStopwatch,
-  cycleCount,
-  cyclesTotal,
   compact = false,
   onAdjust,
 }: ClockFaceProps) {
@@ -37,7 +34,6 @@ export function StandByClock({
   const liveColor = customColor ?? accentColor;
   const mutedColor = customColor ?? 'var(--ink-2)';
   const colonColor = customColor ?? (isRunning ? accentColor : 'var(--ink-3)');
-  const clampedRatio = Math.max(0, Math.min(1, progress));
 
   const rawParts = formattedTime.split(':');
   const hasHours = rawParts.length === 3;
@@ -99,12 +95,10 @@ export function StandByClock({
             <span key={idx} className="inline-flex items-baseline">
               {idx > 0 && (
                 <span
-                  className={cn(
-                    'mx-[0.02em] -translate-y-[0.055em] inline-block transition-opacity duration-300',
-                  )}
+                  className="mx-[0.02em] -translate-y-[0.055em] inline-block transition-opacity duration-300"
                   style={{
                     color: colonColor,
-                    opacity: isRunning ? 0.9 : 0.55,
+                    opacity: isRunning ? 0.85 : 0.48,
                   }}
                 >
                   :
@@ -122,45 +116,6 @@ export function StandByClock({
             </span>
           );
         })}
-      </div>
-
-      {/* 底部极简胶囊进度指示：无边框卡片，专注态弱化次要文字 */}
-      <div
-        className={cn(
-          'w-full max-w-[210px] sm:max-w-[300px] flex flex-col items-center gap-2 transition-opacity duration-500',
-          compact ? 'mt-2.5' : 'mt-3.5 sm:mt-5',
-        )}
-      >
-        <div
-          className="relative h-[3.5px] w-full rounded-full overflow-hidden"
-          style={{
-            backgroundColor: 'var(--hairline-strong)',
-            opacity: isRunning ? 0.72 : 0.95,
-          }}
-        >
-          <div
-            className="h-full w-full rounded-full origin-left transition-transform duration-300 ease-out"
-            style={{
-              backgroundColor: accentColor,
-              transform: `scaleX(${isStopwatch ? (isRunning ? 1 : 0.18) : clampedRatio})`,
-              opacity: isStopwatch && !isRunning ? 0.45 : 1,
-            }}
-          />
-        </div>
-
-        {!isStopwatch && cyclesTotal > 1 && (
-          <div className="flex items-center justify-center gap-1.5 opacity-70" aria-hidden="true">
-            {Array.from({ length: cyclesTotal }).map((_, idx) => (
-              <span
-                key={idx}
-                className="h-1.5 w-1.5 rounded-full transition-colors"
-                style={{
-                  backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
-                }}
-              />
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

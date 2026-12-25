@@ -8,14 +8,12 @@ const ROWS = 7;
 const STEP = 9;
 const DOT_R = 3.2;
 const CHAR_GAP = 1;
-const BAR_SEGMENTS = 24;
 
 /**
- * 5×7 点阵仪表钟（Teenage Engineering / Nothing 硬件风格）
+ * 5×7 点阵仪表钟（Teenage Engineering / Nothing 硬件风格，仅保留时间显示）
  */
 export function DotMatrixClock({
   formattedTime,
-  progress,
   phase,
   status,
   isStopwatch,
@@ -26,7 +24,6 @@ export function DotMatrixClock({
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
 
-  // 计算整串字符点阵坐标
   const chars = formattedTime.split('');
   let cursorCol = 0;
   const dots: Array<{ key: string; col: number; row: number; lit: boolean; isColon: boolean }> = [];
@@ -51,7 +48,6 @@ export function DotMatrixClock({
 
   const vbWidth = cursorCol * STEP;
   const vbHeight = ROWS * STEP;
-  const filledBars = Math.round(Math.max(0, Math.min(1, progress)) * BAR_SEGMENTS);
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
     if (!canWheel || !onAdjust) return;
@@ -64,17 +60,15 @@ export function DotMatrixClock({
       onWheel={handleWheel}
       className={cn(
         'flex flex-col items-center justify-center w-full select-none',
-        compact ? 'max-w-[340px]' : 'max-w-[420px] min-h-[260px] sm:min-h-[312px]',
+        compact ? 'max-w-[340px]' : 'max-w-[420px] min-h-[240px] sm:min-h-[296px]',
       )}
     >
-      {/* 硬件仪表凹陷视窗 */}
       <div
         className={cn(
           'w-full rounded-2xl surface-card border border-[var(--hairline-strong)]',
           compact ? 'p-3.5' : 'p-5 sm:p-6',
         )}
       >
-        {/* 点阵显示屏（仅保留时间点阵与分段进度条） */}
         <div className={cn('rounded-xl surface-well', compact ? 'px-4 py-4' : 'px-5 py-6 sm:px-6 sm:py-7')}>
           <svg
             viewBox={`0 0 ${vbWidth} ${vbHeight}`}
@@ -102,19 +96,6 @@ export function DotMatrixClock({
               );
             })}
           </svg>
-        </div>
-
-        {/* 24 格分段进度电平条 */}
-        <div className="grid gap-[3px] mt-4" style={{ gridTemplateColumns: `repeat(${BAR_SEGMENTS}, minmax(0, 1fr))` }}>
-          {Array.from({ length: BAR_SEGMENTS }).map((_, idx) => (
-            <span
-              key={idx}
-              className="h-1.5 rounded-[1px] transition-colors duration-200"
-              style={{
-                backgroundColor: idx < filledBars ? accentColor : 'var(--surface-3)',
-              }}
-            />
-          ))}
         </div>
       </div>
     </div>

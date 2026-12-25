@@ -4,23 +4,16 @@ import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { cn } from '@/shared/utils/cn';
 
 /**
- * 极简巨幕排版钟（Swiss Editorial Typography）
+ * 极简巨幕排版钟（Swiss Editorial Typography，仅保留时间数字）
  */
 export function EditorialClock({
   formattedTime,
-  progress,
-  phase,
   status,
   isStopwatch,
-  cycleCount,
-  cyclesTotal,
   compact = false,
   onAdjust,
 }: ClockFaceProps) {
-  const isBreak = phase !== 'focus';
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
-  const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
-  const clampedPct = Math.round(Math.max(0, Math.min(1, progress)) * 100);
   const timeParts = formattedTime.split(':');
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
@@ -34,10 +27,9 @@ export function EditorialClock({
       onWheel={handleWheel}
       className={cn(
         'flex flex-col items-center justify-center w-full max-w-[520px] px-2 select-none',
-        compact ? 'py-2' : 'min-h-[260px] sm:min-h-[320px] py-4',
+        compact ? 'py-2' : 'min-h-[220px] sm:min-h-[280px] py-4',
       )}
     >
-      {/* 超大极细瑞士等宽字标 */}
       <div
         className={cn(
           'tabular-nums font-extralight tracking-[-0.055em] leading-[0.95] text-[var(--ink-1)] flex items-baseline',
@@ -49,51 +41,13 @@ export function EditorialClock({
         {timeParts.map((part, idx) => (
           <span key={idx} className="inline-flex items-baseline">
             {idx > 0 && (
-              <span
-            className={cn(
-              'mx-[0.04em] text-[var(--ink-3)] font-thin',
-            )}
-              >
+              <span className="mx-[0.04em] text-[var(--ink-3)] font-thin">
                 :
               </span>
             )}
             <span>{part}</span>
           </span>
         ))}
-      </div>
-
-      {/* 水平精密刻度标尺 */}
-      <div className={cn('w-full max-w-[400px] space-y-2.5', compact ? 'mt-5' : 'mt-8 sm:mt-10')}>
-        <div className="relative h-[2px] w-full bg-[var(--hairline-strong)]">
-          <div
-            className="absolute inset-y-0 left-0 transition-all duration-300"
-            style={{
-              width: `${clampedPct}%`,
-              backgroundColor: accentColor,
-            }}
-          />
-          <span
-            className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-0)] transition-all duration-300"
-            style={{
-              left: `${clampedPct}%`,
-              backgroundColor: accentColor,
-            }}
-          />
-        </div>
-
-        {!isStopwatch && (
-          <div className="flex items-center justify-center gap-1.5">
-            {Array.from({ length: cyclesTotal }).map((_, idx) => (
-              <span
-                key={idx}
-                className="h-1.5 w-1.5 rounded-full"
-                style={{
-                  backgroundColor: idx < cycleCount ? accentColor : 'var(--hairline-strong)',
-                }}
-              />
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

@@ -23,8 +23,6 @@ export function ChronographClock({
   progress,
   durationMs,
   isStopwatch,
-  cycleCount,
-  cyclesTotal,
   compact = false,
   onAdjust,
   onSetMinutes,
@@ -34,7 +32,6 @@ export function ChronographClock({
   const [dragging, setDragging] = useState(false);
 
   const isBreak = phase !== 'focus';
-  const isRunning = status === 'running';
   const canDial = status === 'idle' && !isStopwatch && Boolean(onSetMinutes);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
 
@@ -157,26 +154,6 @@ export function ChronographClock({
             />
           );
         })}
-
-        {!(status === 'idle' && !isStopwatch) && clamped > 0.002 && (
-          <circle
-            cx={CENTER}
-            cy={CENTER}
-            r={DIAL_R}
-            fill="none"
-            stroke={accentColor}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeDasharray={2 * Math.PI * DIAL_R}
-            strokeDashoffset={2 * Math.PI * DIAL_R * (1 - clamped)}
-            transform={`rotate(-90 ${CENTER} ${CENTER})`}
-            style={{
-              transition: isRunning
-                ? 'stroke-dashoffset 0.25s linear'
-                : 'stroke-dashoffset 0.35s ease',
-            }}
-          />
-        )}
       </svg>
 
       <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-[14%] text-center pointer-events-none">
@@ -191,11 +168,7 @@ export function ChronographClock({
           {timeParts.map((part, idx) => (
             <span key={idx} className="inline-flex items-baseline">
               {idx > 0 && (
-                <span
-              className={cn(
-                'mx-[1px] text-[var(--ink-3)] font-extralight',
-              )}
-                >
+                <span className="mx-[1px] text-[var(--ink-3)] font-extralight">
                   :
                 </span>
               )}
@@ -203,23 +176,6 @@ export function ChronographClock({
             </span>
           ))}
         </div>
-
-        {!isStopwatch && (
-          <div
-            className={cn('flex items-center gap-1.5', compact ? 'mt-2.5' : 'mt-4')}
-            aria-label={`周期 ${cycleCount}/${cyclesTotal}`}
-          >
-            {Array.from({ length: cyclesTotal }).map((_, index) => (
-              <span
-                key={index}
-                className="h-1.5 w-1.5 rounded-full transition-colors duration-300"
-                style={{
-                  backgroundColor: index < cycleCount ? accentColor : 'var(--hairline-strong)',
-                }}
-              />
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );
