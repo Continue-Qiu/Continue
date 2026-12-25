@@ -80,7 +80,7 @@ export function StandByClock({
         </span>
       </div>
 
-      {/* 2. 横屏 / 桌面端：单行超大圆润数字铺满视觉中心 */}
+      {/* 2. 横屏 / 桌面端：按黄金矩形比例疏朗分布（分钟 · 分隔 · 秒数） */}
       <div
         className="standby-digits standby-row-landscape"
         data-digit-style={digitStyle}
@@ -92,19 +92,20 @@ export function StandByClock({
           const isLastSegment = idx === rawParts.length - 1;
           const displayPart = idx === 0 && hasHours ? part.padStart(2, '0') : part;
           return (
-            <span key={idx} className="inline-flex items-baseline">
+            <div key={idx} className="contents">
               {idx > 0 && (
                 <span
-                  className="mx-[0.02em] -translate-y-[0.055em] inline-block transition-opacity duration-300"
+                  className="-translate-y-[0.04em] inline-block px-2 sm:px-4 transition-opacity duration-300"
                   style={{
                     color: colonColor,
-                    opacity: isRunning ? 0.85 : 0.48,
+                    opacity: isRunning ? 0.78 : 0.42,
                   }}
                 >
                   :
                 </span>
               )}
               <span
+                className="tracking-[inherit]"
                 style={
                   isLastSegment && !hasHours && isRunning
                     ? { color: liveColor }
@@ -113,7 +114,7 @@ export function StandByClock({
               >
                 {displayPart}
               </span>
-            </span>
+            </div>
           );
         })}
       </div>

@@ -1426,57 +1426,62 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 
 .standby-stage .standby-digits[data-digit-style='rounded'] {
   font-weight: 800;
-  letter-spacing: -0.042em;
+  letter-spacing: 0.025em;
 }
 
 .standby-stage .standby-digits[data-digit-style='thin'] {
   font-weight: 300;
-  letter-spacing: -0.055em;
+  letter-spacing: 0.015em;
 }
 
 .standby-stage .standby-digits[data-digit-style='serif'] {
   font-weight: 600;
-  letter-spacing: -0.05em;
+  letter-spacing: 0.02em;
 }
 
 .standby-stage .standby-digits[data-digit-style='mono'] {
   font-weight: 500;
-  letter-spacing: -0.065em;
+  letter-spacing: 0.01em;
 }
 
-/* 默认：手机 / 平板竖屏双行上下大字叠排 */
+/* 默认：手机 / 平板竖屏 — 纵向黄金矩形（宽:高 ≈ 1 : 1.618）空间分布 */
 .standby-stack-portrait {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  line-height: 0.86;
-  font-size: clamp(78px, min(43vw, 20.5dvh), 220px);
-  font-size: clamp(78px, min(45cqw, 20.5dvh), 220px);
+  justify-content: space-evenly;
+  width: min(72cqw, 360px);
+  min-height: min(50dvh, calc(72cqw * 1.618));
+  padding-block: clamp(8px, 2dvh, 24px);
+  gap: clamp(14px, 3.6dvh, 42px);
+  line-height: 0.94;
+  font-size: clamp(72px, min(36cqw, 18.5dvh), 196px);
 }
 
 .standby-row-landscape {
   display: none;
 }
 
-/* 横屏设备与宽屏桌面端：单行超大数字铺满视觉中心（显著放大 Android 横屏可读面积） */
+/* 横屏设备与宽屏桌面端：横向黄金矩形（宽:高 ≈ 1.618 : 1）匀称分布 */
 @media (orientation: landscape), ((pointer: fine) and (min-width: 1025px)) {
   .standby-stage:not([data-force-stack='true']) .standby-stack-portrait {
     display: none;
   }
 
   .standby-stage:not([data-force-stack='true']) .standby-row-landscape {
-    display: inline-flex;
-    align-items: baseline;
-    justify-content: center;
-    line-height: 0.86;
-    font-size: clamp(96px, min(28vw, 56dvh), 320px);
-    font-size: clamp(96px, min(29cqw, 56dvh), 320px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: min(78cqw, calc(48dvh * 1.618), 860px);
+    min-height: min(48dvh, calc(78cqw / 1.618));
+    padding-inline: clamp(4px, 1.5vw, 24px);
+    line-height: 0.94;
+    font-size: clamp(84px, min(20cqw, 44dvh), 268px);
   }
 
   .standby-stage:not([data-force-stack='true']) .standby-row-landscape[data-long='true'] {
-    font-size: clamp(68px, min(18vw, 46dvh), 220px);
-    font-size: clamp(68px, min(18.5cqw, 46dvh), 220px);
+    width: min(86cqw, calc(44dvh * 1.618), 960px);
+    font-size: clamp(60px, min(14.5cqw, 38dvh), 192px);
   }
 }
 
@@ -1485,8 +1490,10 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 }
 
 .standby-stage[data-compact='true'] .standby-row-landscape {
-  display: inline-flex;
-  align-items: baseline;
-  justify-content: center;
-  font-size: clamp(88px, 42dvh, 180px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(78cqw, calc(44dvh * 1.618), 540px);
+  min-height: min(44dvh, calc(78cqw / 1.618));
+  font-size: clamp(76px, 36dvh, 168px);
 }

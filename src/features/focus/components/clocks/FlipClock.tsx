@@ -120,7 +120,7 @@ export function FlipClock({
         compact ? 'py-1' : 'min-h-[260px] sm:min-h-[312px] py-2',
       )}
     >
-      <div className="flex items-start justify-center gap-2.5 sm:gap-3.5">
+      <div className="flex items-start justify-center gap-4 sm:gap-7">
         {parts.length === 3 ? (
           <>
             <FlipSegment value={parts[0]} compact />

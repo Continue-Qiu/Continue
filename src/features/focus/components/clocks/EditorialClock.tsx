@@ -26,27 +26,27 @@ export function EditorialClock({
     <div
       onWheel={handleWheel}
       className={cn(
-        'flex flex-col items-center justify-center w-full max-w-[520px] px-2 select-none',
+        'flex flex-col items-center justify-center w-full max-w-[min(82vw,calc(48dvh*1.618))] px-4 select-none',
         compact ? 'py-2' : 'min-h-[220px] sm:min-h-[280px] py-4',
       )}
     >
       <div
         className={cn(
-          'tabular-nums font-extralight tracking-[-0.055em] leading-[0.95] text-[var(--ink-1)] flex items-baseline',
+          'tabular-nums font-extralight tracking-[0.015em] leading-[0.95] text-[var(--ink-1)] w-full flex items-baseline justify-between',
           compact
-            ? 'text-[clamp(80px,36dvh,152px)]'
-            : 'text-[clamp(84px,min(24vw,22dvh),180px)]',
+            ? 'text-[clamp(76px,34dvh,144px)]'
+            : 'text-[clamp(76px,min(20vw,22dvh),168px)]',
         )}
       >
         {timeParts.map((part, idx) => (
-          <span key={idx} className="inline-flex items-baseline">
+          <div key={idx} className="contents">
             {idx > 0 && (
-              <span className="mx-[0.04em] text-[var(--ink-3)] font-thin">
+              <span className="px-2 sm:px-4 text-[var(--ink-3)] font-thin">
                 :
               </span>
             )}
             <span>{part}</span>
-          </span>
+          </div>
         ))}
       </div>
     </div>
