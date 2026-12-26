@@ -19,6 +19,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(SceneVideoCachePlugin.class);
+        registerPlugin(FocusNativePlugin.class);
+        registerPlugin(WebDavBridgePlugin.class);
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();

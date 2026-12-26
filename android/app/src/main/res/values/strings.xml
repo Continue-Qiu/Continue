@@ -4,4 +4,5 @@
     <string name="title_activity_main">Continue</string>
     <string name="package_name">com.continuefocus.app</string>
     <string name="custom_url_scheme">com.continuefocus.app</string>
+    <string name="widget_description">实时展示今日专注时长与当前倒计时，点击直达专注舞台</string>
 </resources>

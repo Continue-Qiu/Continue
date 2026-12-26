@@ -39,6 +39,52 @@ export function subscribeAppResume(onResume: () => void): () => void {
 }
 
 /**
+ * 监听应用进入前台 / 退到后台状态变化（用于专注护栏与状态同步）。
+ */
+export function subscribeAppVisibility(onChange: (isActive: boolean) => void): () => void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return () => {};
+  }
+
+  let lastState = document.visibilityState === 'visible';
+  const emit = (next: boolean) => {
+    if (next === lastState) return;
+    lastState = next;
+    onChange(next);
+  };
+
+  const handleVisibility = () => {
+    emit(document.visibilityState === 'visible');
+  };
+
+  document.addEventListener('visibilitychange', handleVisibility);
+
+  let disposed = false;
+  let removeNative: (() => void) | null = null;
+  if (detectRuntimePlatform() === 'capacitor') {
+    void CapApp.addListener('appStateChange', ({ isActive }) => {
+      emit(isActive);
+    })
+      .then((handle) => {
+        if (disposed) {
+          void handle.remove();
+        } else {
+          removeNative = () => {
+            void handle.remove();
+          };
+        }
+      })
+      .catch(() => {});
+  }
+
+  return () => {
+    disposed = true;
+    document.removeEventListener('visibilitychange', handleVisibility);
+    removeNative?.();
+  };
+}
+
+/**
  * 订阅原生 Android 系统返回键。
  * 回调返回 true 表示已消费（例如退出沉浸态或回到主页）；返回 false 则交由系统最小化至后台。
  */

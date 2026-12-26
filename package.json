@@ -1,12 +1,13 @@
 {
   "name": "continue-focus",
   "private": true,
-  "version": "1.6.4",
+  "version": "1.7.0",
   "type": "module",
   "description": "Continue — Local-first calm focus studio for Web, PWA, and Capacitor Android.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "android:sync": "cap sync android && node scripts/prune-android-videos.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false",
     "test": "vitest run",

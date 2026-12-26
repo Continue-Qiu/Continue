@@ -13,6 +13,9 @@ export type AmbientStyleId = 'glow';
 /** 背景来源：流动效果或与当前声景匹配的实景视频 */
 export type AmbientSourceId = 'flow' | 'video';
 
+/** 专注护栏模式：关闭 / 切出温和提醒 / 切出超时自动暂停 */
+export type FocusGuardrailMode = 'off' | 'gentle' | 'strict';
+
 /** 全局界面材质风格：默认哑光 / 液态玻璃 */
 export type SurfaceStyleId = 'default' | 'glass';
 

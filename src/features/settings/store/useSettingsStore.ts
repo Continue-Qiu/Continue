@@ -13,6 +13,7 @@ import type {
   ClockFaceId,
   DockItemId,
   DurationConfig,
+  FocusGuardrailMode,
   FocusStageLayout,
   NavPosition,
   SoundProfileId,
@@ -28,6 +29,7 @@ import {
   sanitizeClockDigitStyle,
   sanitizeClockHexColor,
   sanitizeFontFamily,
+  sanitizeGuardrailMode,
   type ClockDigitColorId,
   type ClockDigitStyleId,
   type ExperiencePresetId,
@@ -116,6 +118,7 @@ export interface PersistedSettings extends ExperienceLayout {
   tactileSoundEnabled: boolean;
   wakeLockEnabled: boolean;
   notificationsEnabled: boolean;
+  guardrailMode: FocusGuardrailMode;
 }
 
 export interface SettingsState extends PersistedSettings {
@@ -127,6 +130,7 @@ export interface SettingsState extends PersistedSettings {
   setAmbientStyle: (style: AmbientStyleId) => void;
   setAmbientSource: (source: AmbientSourceId) => void;
   setAmbientSpeed: (speed: number) => void;
+  setGuardrailMode: (mode: FocusGuardrailMode) => void;
   setClockDigitScale: (scale: number) => void;
   setClockDigitStyle: (style: ClockDigitStyleId) => void;
   setClockDigitColor: (color: ClockDigitColorId) => void;
@@ -276,6 +280,7 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   tactileSoundEnabled: true,
   wakeLockEnabled: true,
   notificationsEnabled: true,
+  guardrailMode: 'off',
 };
 
 function loadInitialSettings(): PersistedSettings {
@@ -295,6 +300,7 @@ function loadInitialSettings(): PersistedSettings {
     ambientStyle: sanitizeAmbientStyle(stored.ambientStyle, DEFAULT_SETTINGS.ambientStyle),
     ambientSource: sanitizeAmbientSource(stored.ambientSource, DEFAULT_SETTINGS.ambientSource),
     ambientSpeed: sanitizeAmbientSpeed(stored.ambientSpeed, DEFAULT_SETTINGS.ambientSpeed),
+    guardrailMode: sanitizeGuardrailMode(stored.guardrailMode, DEFAULT_SETTINGS.guardrailMode),
     ...readExperience(normalized, DEFAULT_SETTINGS),
     fontFamily: sanitizeFontFamily(stored.fontFamily, DEFAULT_SETTINGS.fontFamily),
     clockDigitScale: sanitizeClockDigitScale(stored.clockDigitScale, DEFAULT_SETTINGS.clockDigitScale),
@@ -347,6 +353,7 @@ export function extractPersistedSettings(state: PersistedSettings): PersistedSet
     tactileSoundEnabled: state.tactileSoundEnabled,
     wakeLockEnabled: state.wakeLockEnabled,
     notificationsEnabled: state.notificationsEnabled,
+    guardrailMode: state.guardrailMode,
   };
 }
 
@@ -452,6 +459,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
   setAmbientSpeed: (ambientSpeed) => {
     set((state) => ({ ambientSpeed: sanitizeAmbientSpeed(ambientSpeed, state.ambientSpeed) }));
+    persistSettings(get());
+  },
+  setGuardrailMode: (guardrailMode) => {
+    set((state) => ({
+      guardrailMode: sanitizeGuardrailMode(guardrailMode, state.guardrailMode),
+    }));
     persistSettings(get());
   },
   setSoundProfile: (soundProfile) => {
@@ -593,6 +606,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       tactileSoundEnabled: payload.tactileSoundEnabled ?? state.tactileSoundEnabled,
       wakeLockEnabled: payload.wakeLockEnabled ?? state.wakeLockEnabled,
       notificationsEnabled: payload.notificationsEnabled ?? state.notificationsEnabled,
+      guardrailMode: sanitizeGuardrailMode(payload.guardrailMode, state.guardrailMode),
     }));
     persistSettings(get());
   },

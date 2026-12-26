@@ -133,4 +133,17 @@ export function sanitizeClockDigitScale(input: unknown, fallback: number): numbe
     Math.min(CLOCK_DIGIT_SCALE_MAX, Math.max(CLOCK_DIGIT_SCALE_MIN, input)) * 100,
   ) / 100;
 }
-import type { ThemeId } from '@/domain/models/focus';
+
+export const GUARDRAIL_MODES = [
+  { id: 'off', label: '关闭', description: '不监测切出，保持纯粹静默计时。' },
+  { id: 'gentle', label: '温和提醒', description: '切出超过 5 秒发送提醒，不中断计时。' },
+  { id: 'strict', label: '严格护栏', description: '切出超过 10 秒自动暂停，回归后需手动继续。' },
+] as const;
+
+export function sanitizeGuardrailMode(
+  input: unknown,
+  fallback: FocusGuardrailMode,
+): FocusGuardrailMode {
+  return input === 'off' || input === 'gentle' || input === 'strict' ? input : fallback;
+}
+import type { FocusGuardrailMode, ThemeId } from '@/domain/models/focus';

@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { FOCUS_TAGS } from '@/domain/constants/presets';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
+import { triggerAutoWebDavSyncIfEnabled } from '@/features/settings/components/WebDavSyncPanel';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { Button } from '@/shared/components/Button';
 import { Sheet } from '@/shared/components/Sheet';
@@ -29,6 +30,7 @@ export function SessionCompleteSheet() {
     setNote('');
     setRating(4);
     pushToast(startNext ? '已记录，休息计时开始' : '已保存到专注记录', 'success');
+    void triggerAutoWebDavSyncIfEnabled();
   };
 
   return (

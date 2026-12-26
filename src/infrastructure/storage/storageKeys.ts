@@ -6,4 +6,5 @@ export const STORAGE_KEYS = {
   settings: 'continue.v1.settings',
   sound: 'continue.v1.sound',
   ui: 'continue.v1.ui',
+  webdav: 'continue.v1.webdav',
 } as const;

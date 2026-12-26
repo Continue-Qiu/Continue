@@ -13,12 +13,18 @@ import {
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { version } from '../../../../package.json';
 import { CLOCK_FACES, SOUND_PROFILES, THEMES } from '@/domain/constants/presets';
-import type { SoundProfileId, SurfaceStyleId } from '@/domain/models/focus';
+import type { FocusGuardrailMode, SoundProfileId, SurfaceStyleId } from '@/domain/models/focus';
 import { ClockFacePreview } from '@/features/focus/components/clocks/ClockStyleSheet';
 import { LayoutStudioSheet } from '@/features/focus/components/LayoutStudioSheet';
 import { DisplayPersonalization } from '@/features/settings/components/DisplayPersonalization';
+import { WebDavSyncPanel } from '@/features/settings/components/WebDavSyncPanel';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
-import { EXPERIENCE_PRESETS, UI_FONTS, type FontFamilyId } from '@/features/settings/preferences';
+import {
+  EXPERIENCE_PRESETS,
+  GUARDRAIL_MODES,
+  UI_FONTS,
+  type FontFamilyId,
+} from '@/features/settings/preferences';
 import {
   extractPersistedSettings,
   useSettingsStore,
@@ -209,6 +215,8 @@ export function SettingsView() {
   const tactileSoundEnabled = useSettingsStore((state) => state.tactileSoundEnabled);
   const wakeLockEnabled = useSettingsStore((state) => state.wakeLockEnabled);
   const notificationsEnabled = useSettingsStore((state) => state.notificationsEnabled);
+  const guardrailMode = useSettingsStore((state) => state.guardrailMode);
+  const setGuardrailMode = useSettingsStore((state) => state.setGuardrailMode);
   const setTheme = useSettingsStore((state) => state.setTheme);
   const updateCustomDurations = useSettingsStore((state) => state.updateCustomDurations);
   const toggleSetting = useSettingsStore((state) => state.toggleSetting);
@@ -702,8 +710,26 @@ export function SettingsView() {
       </SettingsDisclosure>
 
       {/* 交互与行为 */}
-      <SettingsDisclosure title="计时与提醒" description="音效、屏幕常亮、系统通知与自动计时">
+      <SettingsDisclosure
+        title="计时与提醒"
+        description="专注护栏、音效、屏幕常亮、锁屏通知与自动计时"
+        badge={GUARDRAIL_MODES.find((m) => m.id === guardrailMode)?.label}
+      >
       <div className="surface-well overflow-hidden rounded-2xl divide-y divide-[var(--hairline)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-[var(--ink-1)]">专注护栏</div>
+            <div className="text-xs text-[var(--ink-3)] mt-0.5">
+              {GUARDRAIL_MODES.find((m) => m.id === guardrailMode)?.description}
+            </div>
+          </div>
+          <SegmentedControl<FocusGuardrailMode>
+            size="sm"
+            options={GUARDRAIL_MODES.map((m) => ({ id: m.id, label: m.label }))}
+            value={guardrailMode}
+            onChange={setGuardrailMode}
+          />
+        </div>
         <ToggleRow
           title="交互微音效"
           description="拨动表盘、切换分段与点击图标时的声学回响"
@@ -746,7 +772,7 @@ export function SettingsView() {
       {/* 数据管理 */}
       <SettingsDisclosure
         title="数据与备份"
-        description="导入、导出或清理本地专注数据"
+        description="JSON 导入导出、WebDAV 无账号同步与跨端快照"
         badge={`${sessions.length} 条记录`}
       >
         <div className="flex flex-wrap gap-2">
@@ -788,6 +814,7 @@ export function SettingsView() {
           className="hidden"
           onChange={(event) => void handleImportChange(event)}
         />
+        <WebDavSyncPanel />
       </SettingsDisclosure>
 
       {/* 环境与封装诊断 */}

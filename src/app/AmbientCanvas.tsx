@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSceneVideo } from '@/domain/constants/sceneVideos';
 import type {
   AmbientBackdropMode,
@@ -20,6 +20,8 @@ import {
   renderSilkFrame,
 } from '@/features/soundscape/constants/silkRenderer';
 import { getActiveSoundScene, useSoundStore } from '@/features/soundscape/store/useSoundStore';
+import { resolvePlayableSceneVideo } from '@/infrastructure/media/sceneVideoCache';
+import { detectRuntimePlatform } from '@/platform/detector';
 
 const FRAME_INTERVAL_MS = 32;
 
@@ -164,6 +166,10 @@ function VideoBackdrop({
 }) {
   const asset = getSceneVideo(activePresetId);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const isNative = detectRuntimePlatform() === 'capacitor';
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(() =>
+    !isNative && asset ? asset.src : null,
+  );
   const isLight = theme === 'paper';
   const veil = mode === 'subtle' ? (isLight ? 0.7 : 0.54) : isLight ? 0.5 : 0.26;
   const runningExtra = timerRunning ? 0.05 : 0;
@@ -174,8 +180,29 @@ function VideoBackdrop({
     : `rgba(5, 6, 8, ${Math.min(0.86, alpha + 0.16)})`;
 
   useEffect(() => {
+    if (!asset) {
+      setResolvedSrc(null);
+      return;
+    }
+    if (!isNative) {
+      setResolvedSrc(asset.src);
+      return;
+    }
+    let cancelled = false;
+    setResolvedSrc(null);
+    void resolvePlayableSceneVideo(activePresetId).then((playable) => {
+      if (!cancelled && playable) {
+        setResolvedSrc(playable);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activePresetId, asset, isNative]);
+
+  useEffect(() => {
     const video = videoRef.current;
-    if (!video || !asset) return;
+    if (!video || !asset || !resolvedSrc) return;
     video.muted = true;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       video.pause();
@@ -190,7 +217,7 @@ function VideoBackdrop({
     if (video.readyState >= 2) play();
     else video.addEventListener('loadeddata', play, { once: true });
     return () => video.removeEventListener('loadeddata', play);
-  }, [ambientSpeed, asset]);
+  }, [ambientSpeed, asset, resolvedSrc]);
 
   if (!asset) return null;
 
@@ -202,18 +229,27 @@ function VideoBackdrop({
       data-video-scene={activePresetId}
       aria-hidden="true"
     >
-      <video
-        ref={videoRef}
-        className="ambient-video"
-        src={asset.src}
-        poster={asset.poster}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        tabIndex={-1}
-      />
+      {resolvedSrc ? (
+        <video
+          ref={videoRef}
+          className="ambient-video"
+          src={resolvedSrc}
+          poster={asset.poster}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          tabIndex={-1}
+        />
+      ) : (
+        <img
+          src={asset.poster}
+          alt=""
+          className="ambient-video"
+          draggable={false}
+        />
+      )}
       <div
         className="ambient-video-grade"
         style={{

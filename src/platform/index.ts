@@ -1,6 +1,14 @@
 import { detectRuntimePlatform, getPlatformCapabilities } from '@/platform/detector';
 import { triggerHaptic } from '@/platform/haptics';
-import { subscribeAppResume, subscribeNativeBackButton } from '@/platform/lifecycle';
+import {
+  subscribeAppResume,
+  subscribeAppVisibility,
+  subscribeNativeBackButton,
+} from '@/platform/lifecycle';
+import {
+  subscribeNativeTimerAction,
+  syncNativeFocusState,
+} from '@/platform/nativeFocus';
 import { clearMediaSession, updateMediaSession } from '@/platform/mediaSession';
 import {
   requestNotificationPermission,
@@ -51,7 +59,12 @@ export const platform = {
   },
   lifecycle: {
     subscribeResume: subscribeAppResume,
+    subscribeVisibility: subscribeAppVisibility,
     subscribeNativeBackButton,
+  },
+  nativeFocus: {
+    syncTimerState: syncNativeFocusState,
+    subscribeTimerAction: subscribeNativeTimerAction,
   },
   pip: {
     open: openPiPWindow,

@@ -1,5 +1,5 @@
-import { Check } from 'lucide-react';
-import type { CSSProperties } from 'react';
+import { Check, Download, Trash2 } from 'lucide-react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { SOUND_PRESETS } from '@/domain/constants/presets';
 import { getSceneVideo } from '@/domain/constants/sceneVideos';
 import type { AmbientBackdropMode, AmbientSourceId } from '@/domain/models/focus';
@@ -21,8 +21,17 @@ import {
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
+import {
+  clearSceneVideoCache,
+  formatBytesCompact,
+  getVideoCacheSummary,
+  prefetchSceneVideo,
+  subscribeVideoCache,
+  type VideoCacheSummary,
+} from '@/infrastructure/media/sceneVideoCache';
 import { GlassCard } from '@/shared/components/GlassCard';
 import { SegmentedControl } from '@/shared/components/SegmentedControl';
+import { useToastStore } from '@/shared/store/useToastStore';
 import { cn } from '@/shared/utils/cn';
 
 const BACKDROP_OPTIONS: Array<{ id: AmbientBackdropMode; label: string }> = [
@@ -58,6 +67,50 @@ export function DisplayPersonalization() {
   const setAmbientSource = useSettingsStore((state) => state.setAmbientSource);
   const setAmbientSpeed = useSettingsStore((state) => state.setAmbientSpeed);
   const activePresetId = useSoundStore((state) => state.backdropPresetId);
+  const pushToast = useToastStore((state) => state.push);
+  const [videoCache, setVideoCache] = useState<VideoCacheSummary>({
+    cachedIds: [],
+    totalBytes: 0,
+    mode: 'web',
+  });
+  const [cachingVideo, setCachingVideo] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () => {
+      void getVideoCacheSummary().then((summary) => {
+        if (active) setVideoCache(summary);
+      });
+    };
+    refresh();
+    const unsub = subscribeVideoCache(refresh);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [activePresetId, ambientSource]);
+
+  const currentVideoCached = Boolean(
+    activePresetId && videoCache.cachedIds.includes(activePresetId),
+  );
+
+  const handlePrefetchCurrentVideo = async () => {
+    if (!activePresetId || cachingVideo) return;
+    triggerTactile('press');
+    setCachingVideo(true);
+    try {
+      const ok = await prefetchSceneVideo(activePresetId);
+      pushToast(ok ? `已离线缓存「${currentSceneName}」短片` : '缓存失败，请检查网络连接', ok ? 'success' : 'warning');
+    } finally {
+      setCachingVideo(false);
+    }
+  };
+
+  const handleClearVideoCache = async () => {
+    triggerTactile('reset');
+    const removed = await clearSceneVideoCache();
+    pushToast(removed > 0 ? `已清理 ${removed} 段离线视频缓存` : '暂无可清理的视频缓存', 'info');
+  };
 
   const preview = resolveClockDigitColor(clockDigitColor, clockDigitCustomColor, theme);
   const previewColor = preview ?? 'var(--ink-1)';
@@ -325,7 +378,7 @@ export function DisplayPersonalization() {
             <div className="text-xs font-medium text-[var(--ink-1)]">背景来源</div>
             <div className="mt-0.5 text-[11px] leading-relaxed text-[var(--ink-3)]">
               {ambientSource === 'video' && currentVideo
-                ? `当前片段：${currentVideo.title} · Mixkit 免费素材`
+                ? `当前片段：${currentVideo.title}（约 ${currentVideo.sizeHintMb} MB · 按需离线缓存）`
                 : '默认与当前沉浸场景保持完全一致的流动效果'}
             </div>
           </div>
@@ -337,6 +390,42 @@ export function DisplayPersonalization() {
             disabled={backdropOff}
           />
         </div>
+
+        {!backdropOff && ambientSource === 'video' && currentVideo && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl surface-well px-3.5 py-2.5 text-[11px]">
+            <div className="text-[var(--ink-2)]">
+              <span className="font-medium text-[var(--ink-1)]">
+                {currentVideoCached ? '当前短片已离线缓存' : '按需远端缓存'}
+              </span>
+              <span className="ml-2 text-[var(--ink-3)] tabular-nums">
+                已缓存 {videoCache.cachedIds.length} 段 · {formatBytesCompact(videoCache.totalBytes)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {!currentVideoCached && (
+                <button
+                  type="button"
+                  disabled={cachingVideo}
+                  onClick={() => void handlePrefetchCurrentVideo()}
+                  className="inline-flex items-center gap-1.5 rounded-full surface-panel px-2.5 py-1 text-[11px] font-medium text-[var(--ink-1)] hover:brightness-110 disabled:opacity-50 cursor-pointer"
+                >
+                  <Download className="h-3 w-3" />
+                  {cachingVideo ? '缓存中…' : '离线缓存'}
+                </button>
+              )}
+              {videoCache.cachedIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleClearVideoCache()}
+                  className="inline-flex items-center gap-1 rounded-full surface-panel px-2.5 py-1 text-[11px] font-medium text-[var(--ink-3)] hover:text-[var(--danger)] cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  清理缓存
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-3.5">
           <div>

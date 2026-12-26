@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CLOCK_FACES } from '@/domain/constants/presets';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CLOCK_FACES, FOCUS_TAGS } from '@/domain/constants/presets';
+import {
+  GUARDRAIL_GENTLE_DELAY_MS,
+  GUARDRAIL_STRICT_PAUSE_MS,
+  evaluateGuardrailReturn,
+} from '@/domain/engine/focusGuardrail';
+import { calculateInsights } from '@/domain/engine/statsCalculator';
 import { computeTimerView } from '@/domain/engine/timerEngine';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
@@ -27,6 +33,7 @@ export function useGlobalFocusRuntime(options: {
   const { activeTab, onSelectTab } = options;
 
   const snapshot = useFocusStore((state) => state.snapshot);
+  const sessions = useFocusStore((state) => state.sessions);
   const intention = useFocusStore((state) => state.intention);
   const pendingReview = useFocusStore((state) => state.pendingReview);
   const start = useFocusStore((state) => state.start);
@@ -42,10 +49,21 @@ export function useGlobalFocusRuntime(options: {
   const soundChimeEnabled = useSettingsStore((state) => state.soundChimeEnabled);
   const wakeLockEnabled = useSettingsStore((state) => state.wakeLockEnabled);
   const notificationsEnabled = useSettingsStore((state) => state.notificationsEnabled);
+  const guardrailMode = useSettingsStore((state) => state.guardrailMode);
 
   const pushToast = useToastStore((state) => state.push);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const completionLockRef = useRef(false);
+  const leftAtRef = useRef<number | null>(null);
+  const guardrailTimerRef = useRef<number | null>(null);
+
+  const todayStats = useMemo(() => {
+    const insights = calculateInsights(sessions, new Date(), FOCUS_TAGS);
+    return {
+      minutes: insights.todayMinutes,
+      sessions: insights.todaySessions,
+    };
+  }, [sessions]);
 
   const activeLabel = intention.trim() || '保持专注';
 
@@ -123,6 +141,124 @@ export function useGlobalFocusRuntime(options: {
   const formattedTime = view.isStopwatch
     ? formatStopwatchMs(view.displayMs)
     : formatTimerMs(view.displayMs);
+
+  // Android 锁屏/通知栏快捷操作按钮双向同步（暂停 / 继续 / 结束）
+  useEffect(() => {
+    return platform.nativeFocus.subscribeTimerAction((action) => {
+      const current = useFocusStore.getState().snapshot;
+      if (action === 'pause' && current.status === 'running') {
+        pause();
+        triggerTactile('press');
+      } else if (action === 'resume' && current.status === 'paused') {
+        resume();
+        triggerTactile('press');
+      } else if (action === 'reset' && current.status !== 'idle') {
+        reset();
+        triggerTactile('reset');
+      }
+    });
+  }, [pause, resume, reset]);
+
+  // Android 锁屏实时倒计时服务与桌面小组件状态同步（按状态变更与进度分桶节流触发）
+  const progressBucket = Math.floor(view.progress * 40);
+  useEffect(() => {
+    const latestSnapshot = useFocusStore.getState().snapshot;
+    const latestView = computeTimerView(latestSnapshot, Date.now());
+    const latestTime = latestView.isStopwatch
+      ? formatStopwatchMs(latestView.displayMs)
+      : formatTimerMs(latestView.displayMs);
+    void platform.nativeFocus.syncTimerState({
+      status: latestSnapshot.status,
+      phaseLabel: PHASE_LABEL_MAP[latestSnapshot.phase],
+      taskTitle: activeLabel,
+      formattedTime: latestTime,
+      isStopwatch: latestView.isStopwatch,
+      remainingMs: latestView.remainingMs,
+      elapsedMs: latestView.elapsedMs,
+      progressPermille: Math.round(latestView.progress * 1000),
+      todayMinutes: todayStats.minutes,
+      todaySessions: todayStats.sessions,
+      liveNotificationEnabled: notificationsEnabled,
+    });
+  }, [
+    snapshot.status,
+    snapshot.phase,
+    snapshot.startedAtMs,
+    snapshot.durationMs,
+    snapshot.mode,
+    progressBucket,
+    activeLabel,
+    todayStats.minutes,
+    todayStats.sessions,
+    notificationsEnabled,
+  ]);
+
+  // 可选专注护栏：仅在专注进行中且用户开启「温和提醒 / 严格护栏」时监测切出并返回行为
+  useEffect(() => {
+    const clearGuardrailTimer = () => {
+      if (guardrailTimerRef.current !== null) {
+        window.clearTimeout(guardrailTimerRef.current);
+        guardrailTimerRef.current = null;
+      }
+    };
+
+    if (
+      guardrailMode === 'off' ||
+      snapshot.status !== 'running' ||
+      snapshot.phase !== 'focus'
+    ) {
+      leftAtRef.current = null;
+      clearGuardrailTimer();
+      return clearGuardrailTimer;
+    }
+
+    const unsub = platform.lifecycle.subscribeVisibility((isActive) => {
+      const current = useFocusStore.getState().snapshot;
+      if (current.status !== 'running' || current.phase !== 'focus') {
+        leftAtRef.current = null;
+        clearGuardrailTimer();
+        return;
+      }
+
+      if (!isActive) {
+        leftAtRef.current = Date.now();
+        clearGuardrailTimer();
+        guardrailTimerRef.current = window.setTimeout(() => {
+          const latest = useFocusStore.getState().snapshot;
+          if (latest.status !== 'running' || latest.phase !== 'focus') return;
+          if (notificationsEnabled) {
+            platform.notifications.send(
+              guardrailMode === 'strict' ? '严格专注护栏提醒' : '仍在专注中',
+              guardrailMode === 'strict'
+                ? `切出超过 ${GUARDRAIL_STRICT_PAUSE_MS / 1000} 秒将自动暂停计时，点击立即返回 Continue。`
+                : '点此回到 Continue，继续保持心流。',
+            );
+          }
+          platform.haptics.trigger('medium');
+        }, GUARDRAIL_GENTLE_DELAY_MS);
+      } else {
+        clearGuardrailTimer();
+        const leftAt = leftAtRef.current;
+        leftAtRef.current = null;
+        if (leftAt === null) return;
+        const awayMs = Date.now() - leftAt;
+        const outcome = evaluateGuardrailReturn(guardrailMode, awayMs);
+        if (outcome === 'strict_pause') {
+          pause();
+          platform.haptics.trigger('medium');
+          pushToast('严格护栏：切出超过 10 秒已自动暂停，准备好后点击继续', 'warning');
+        } else if (outcome === 'gentle_nudge') {
+          platform.haptics.trigger('light');
+          pushToast(`欢迎回到专注 · 刚才切出 ${Math.max(1, Math.round(awayMs / 1000))} 秒`, 'info');
+        }
+      }
+    });
+
+    return () => {
+      clearGuardrailTimer();
+      unsub();
+    };
+  }, [guardrailMode, snapshot.status, snapshot.phase, notificationsEnabled, pause, pushToast]);
 
   useEffect(() => {
     if (snapshot.status === 'running') {

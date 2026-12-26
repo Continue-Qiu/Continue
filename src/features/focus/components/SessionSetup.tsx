@@ -1,10 +1,13 @@
 import { ChevronDown } from 'lucide-react';
 import { FOCUS_MODES, FOCUS_TAGS } from '@/domain/constants/presets';
-import type { FocusModeId, TimerPhase } from '@/domain/models/focus';
+import type { FocusGuardrailMode, FocusModeId, TimerPhase } from '@/domain/models/focus';
 import { ModeSelector } from '@/features/focus/components/ModeSelector';
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
+import { GUARDRAIL_MODES } from '@/features/settings/preferences';
+import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { Button } from '@/shared/components/Button';
+import { SegmentedControl } from '@/shared/components/SegmentedControl';
 import { Sheet } from '@/shared/components/Sheet';
 import { cn } from '@/shared/utils/cn';
 
@@ -98,6 +101,8 @@ export function SessionSheet({
   const setDurationMinutes = useFocusStore((state) => state.setDurationMinutes);
   const setActiveTag = useFocusStore((state) => state.setActiveTag);
   const setIntention = useFocusStore((state) => state.setIntention);
+  const guardrailMode = useSettingsStore((state) => state.guardrailMode);
+  const setGuardrailMode = useSettingsStore((state) => state.setGuardrailMode);
   const modeMeta = FOCUS_MODES.find((item) => item.id === mode) ?? FOCUS_MODES[0];
   const currentMinutes = Math.max(1, Math.round(durationMs / 60_000));
 
@@ -247,6 +252,21 @@ export function SessionSheet({
             </div>
           </section>
         )}
+
+        <section>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] font-medium text-[var(--ink-3)]">专注护栏</span>
+            <SegmentedControl<FocusGuardrailMode>
+              size="sm"
+              options={GUARDRAIL_MODES.map((m) => ({ id: m.id, label: m.label }))}
+              value={guardrailMode}
+              onChange={setGuardrailMode}
+            />
+          </div>
+          <p className="text-[11px] text-[var(--ink-3)]">
+            {GUARDRAIL_MODES.find((m) => m.id === guardrailMode)?.description}
+          </p>
+        </section>
 
         <section>
           <label
