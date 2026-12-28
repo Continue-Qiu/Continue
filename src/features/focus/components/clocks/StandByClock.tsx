@@ -59,28 +59,31 @@ export function StandByClock({
         compact ? 'py-1' : 'py-1 sm:py-2',
       )}
     >
-      {/* 1. 手机 / 平板竖屏：上下双行超大数字叠排（零多余文字） */}
+      {/* 1. 手机 / 平板竖屏：上下双行绝对居中超大数字（小时模式下秒标居中置底，不破坏主数字对称） */}
       <div
         className="standby-digits standby-stack-portrait"
         data-digit-style={digitStyle}
         style={{ color: primaryColor }}
         aria-hidden="true"
       >
-        <span className="block">{topPair}</span>
-        <span className="relative block" style={{ color: isRunning ? liveColor : primaryColor }}>
-          <span style={{ opacity: isRunning ? 1 : 0.78 }}>{bottomPair}</span>
-          {trailingSeconds !== null && (
-            <span
-              className="ml-1.5 align-baseline text-[0.24em] font-bold tracking-[-0.02em] opacity-75"
-              style={{ color: mutedColor }}
-            >
-              :{trailingSeconds}
-            </span>
-          )}
+        <span className="block w-full text-center">{topPair}</span>
+        <span
+          className="block w-full text-center"
+          style={{ color: isRunning ? liveColor : primaryColor }}
+        >
+          <span style={{ opacity: isRunning ? 1 : 0.8 }}>{bottomPair}</span>
         </span>
+        {trailingSeconds !== null && (
+          <span
+            className="block w-full text-center text-[0.22em] font-bold tracking-[0.06em] opacity-70 -mt-[0.12em]"
+            style={{ color: mutedColor }}
+          >
+            :{trailingSeconds}
+          </span>
+        )}
       </div>
 
-      {/* 2. 横屏 / 桌面端：按黄金矩形比例疏朗分布（分钟 · 分隔 · 秒数） */}
+      {/* 2. 横屏 / 桌面端：绝对居中对称排布，任意缩放倍率均不偏右溢出 */}
       <div
         className="standby-digits standby-row-landscape"
         data-digit-style={digitStyle}
@@ -92,10 +95,10 @@ export function StandByClock({
           const isLastSegment = idx === rawParts.length - 1;
           const displayPart = idx === 0 && hasHours ? part.padStart(2, '0') : part;
           return (
-            <div key={idx} className="contents">
+            <span key={idx} className="inline-flex items-center justify-center">
               {idx > 0 && (
                 <span
-                  className="-translate-y-[0.04em] inline-block px-2 sm:px-4 transition-opacity duration-300"
+                  className="-translate-y-[0.04em] inline-block mx-[0.09em] transition-opacity duration-300"
                   style={{
                     color: colonColor,
                     opacity: isRunning ? 0.78 : 0.42,
@@ -114,7 +117,7 @@ export function StandByClock({
               >
                 {displayPart}
               </span>
-            </div>
+            </span>
           );
         })}
       </div>

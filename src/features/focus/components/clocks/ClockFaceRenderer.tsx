@@ -18,12 +18,13 @@ export function ClockFaceRenderer({
   ...props
 }: ClockFaceRendererProps) {
   return (
-    <div className="flex flex-col items-center w-full">
+    <div className="flex flex-col items-center justify-center w-full">
       <div
         key={clockFace}
         className="clock-swap flex items-center justify-center w-full transition-transform duration-300"
         style={{
           transform: 'scale(var(--clock-scale, 1))',
+          transformOrigin: 'center center',
           transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
         }}
       >

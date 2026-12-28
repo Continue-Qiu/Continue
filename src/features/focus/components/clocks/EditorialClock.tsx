@@ -26,27 +26,31 @@ export function EditorialClock({
     <div
       onWheel={handleWheel}
       className={cn(
-        'flex flex-col items-center justify-center w-full max-w-[min(82vw,calc(48dvh*1.618))] px-4 select-none',
+        'flex flex-col items-center justify-center w-full max-w-full px-3 select-none text-center',
         compact ? 'py-2' : 'min-h-[220px] sm:min-h-[280px] py-4',
       )}
     >
       <div
         className={cn(
-          'tabular-nums font-extralight tracking-[0.015em] leading-[0.95] text-[var(--ink-1)] w-full flex items-baseline justify-between',
-          compact
-            ? 'text-[clamp(48px,calc(34dvh*var(--clock-digit-scale,1)),min(200px,46dvh))]'
-            : 'text-[clamp(48px,calc(min(20vw,22dvh)*var(--clock-digit-scale,1)),min(232px,30dvh))]',
+          'tabular-nums font-extralight tracking-[0.015em] leading-[0.95] text-[var(--ink-1)] w-full flex items-baseline justify-center whitespace-nowrap',
+          timeParts.length === 3
+            ? compact
+              ? 'text-[clamp(36px,calc(min(14vw,28dvh)*var(--clock-digit-scale,1)),min(16vw,38dvh,152px))]'
+              : 'text-[clamp(38px,calc(min(14vw,19dvh)*var(--clock-digit-scale,1)),min(16vw,26dvh,172px))]'
+            : compact
+              ? 'text-[clamp(44px,calc(min(20vw,32dvh)*var(--clock-digit-scale,1)),min(24vw,44dvh,196px))]'
+              : 'text-[clamp(46px,calc(min(20vw,21dvh)*var(--clock-digit-scale,1)),min(25vw,30dvh,228px))]',
         )}
       >
         {timeParts.map((part, idx) => (
-          <div key={idx} className="contents">
+          <span key={idx} className="inline-flex items-baseline justify-center">
             {idx > 0 && (
-              <span className="px-2 sm:px-4 text-[var(--ink-3)] font-thin">
+              <span className="mx-[0.12em] text-[var(--ink-3)] font-thin">
                 :
               </span>
             )}
             <span>{part}</span>
-          </div>
+          </span>
         ))}
       </div>
     </div>

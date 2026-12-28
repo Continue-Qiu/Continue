@@ -95,13 +95,17 @@ export function VesselClock({
           </svg>
 
           {/* 居中时间读数（零多余文字与圆点） */}
-          <div className="relative z-10 h-full flex items-center justify-center py-6 px-5 text-center">
+          <div className="relative z-10 h-full w-full flex items-center justify-center py-6 px-4 text-center">
             <div
               className={cn(
-                'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] flex items-baseline',
-                compact
-                  ? 'text-[clamp(26px,calc(38px*var(--clock-digit-scale,1)),52px)]'
-                  : 'text-[clamp(30px,calc(clamp(46px,5.2vw,52px)*var(--clock-digit-scale,1)),68px)]',
+                'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] w-full flex items-baseline justify-center whitespace-nowrap',
+                timeParts.length === 3
+                  ? compact
+                    ? 'text-[clamp(22px,calc(28px*var(--clock-digit-scale,1)),40px)]'
+                    : 'text-[clamp(24px,calc(clamp(32px,4vw,38px)*var(--clock-digit-scale,1)),48px)]'
+                  : compact
+                    ? 'text-[clamp(26px,calc(38px*var(--clock-digit-scale,1)),50px)]'
+                    : 'text-[clamp(30px,calc(clamp(44px,5vw,50px)*var(--clock-digit-scale,1)),62px)]',
               )}
             >
               {timeParts.map((part, idx) => (

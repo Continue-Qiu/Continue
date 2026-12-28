@@ -11,6 +11,17 @@ import type { SoundChannelMeta, SoundLevels, SoundPreset } from '@/domain/models
 
 export const FOCUS_MODES: FocusModePreset[] = [
   {
+    id: 'flow',
+    label: '正向计时',
+    shortLabel: '正向',
+    description: '默认从 00:00 正向累计，不设上限，随时结束并记录投入。',
+    isStopwatch: true,
+    focusMinutes: 0,
+    shortBreakMinutes: 5,
+    longBreakMinutes: 15,
+    cyclesBeforeLongBreak: 4,
+  },
+  {
     id: 'pomodoro',
     label: '经典番茄',
     shortLabel: '25m',
@@ -31,17 +42,6 @@ export const FOCUS_MODES: FocusModePreset[] = [
     shortBreakMinutes: 10,
     longBreakMinutes: 20,
     cyclesBeforeLongBreak: 3,
-  },
-  {
-    id: 'flow',
-    label: '心流正计时',
-    shortLabel: '正计时',
-    description: '不设上限，记录实际投入时长。',
-    isStopwatch: true,
-    focusMinutes: 0,
-    shortBreakMinutes: 5,
-    longBreakMinutes: 15,
-    cyclesBeforeLongBreak: 4,
   },
   {
     id: 'custom',

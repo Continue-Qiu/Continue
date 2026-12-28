@@ -159,10 +159,14 @@ export function ChronographClock({
       <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-[14%] text-center pointer-events-none">
         <div
           className={cn(
-            'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] flex items-baseline',
-            compact
-              ? 'text-[clamp(24px,calc(11dvh*var(--clock-digit-scale,1)),62px)]'
-              : 'text-[clamp(28px,calc(min(12vw,8dvh)*var(--clock-digit-scale,1)),76px)]',
+            'tabular-nums font-light tracking-[-0.04em] leading-none text-[var(--ink-1)] w-full flex items-baseline justify-center whitespace-nowrap',
+            timeParts.length === 3
+              ? compact
+                ? 'text-[clamp(20px,calc(8.5dvh*var(--clock-digit-scale,1)),42px)]'
+                : 'text-[clamp(22px,calc(min(9vw,6.2dvh)*var(--clock-digit-scale,1)),48px)]'
+              : compact
+                ? 'text-[clamp(24px,calc(10.5dvh*var(--clock-digit-scale,1)),56px)]'
+                : 'text-[clamp(28px,calc(min(11.5vw,7.6dvh)*var(--clock-digit-scale,1)),68px)]',
           )}
         >
           {timeParts.map((part, idx) => (

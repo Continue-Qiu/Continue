@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { FOCUS_MODES } from '@/domain/constants/presets';
 import { getSceneVideoRemoteUrls } from '@/domain/constants/sceneVideos';
 import {
   GUARDRAIL_GENTLE_DELAY_MS,
@@ -6,6 +7,7 @@ import {
   evaluateGuardrailReturn,
 } from '@/domain/engine/focusGuardrail';
 import type { FocusSession } from '@/domain/models/focus';
+import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { sanitizeGuardrailMode } from '@/features/settings/preferences';
 import {
   extractPersistedSettings,
@@ -20,6 +22,11 @@ import {
   mergeFocusSessions,
   normalizeWebDavTargetUrl,
 } from '@/infrastructure/sync/webdavSync';
+import {
+  compareSemver,
+  formatTransferSize,
+  formatTransferSpeed,
+} from '@/platform/appUpdater';
 
 describe('P0-1 / P1 — 按需视频镜像、专注护栏与 WebDAV 无账号同步', () => {
   beforeEach(() => {
@@ -118,5 +125,22 @@ describe('P0-1 / P1 — 按需视频镜像、专注护栏与 WebDAV 无账号同
     expect(merged.map((item) => item.id)).toEqual(['s-3', 's-2', 's-1']);
     // 相同 ID 以本地较新编辑为准
     expect(merged.find((item) => item.id === 's-1')?.durationSec).toBe(1500);
+  });
+
+  it('默认专注模式为正向计时，更新速率与体积格式化正确', () => {
+    expect(FOCUS_MODES[0].id).toBe('flow');
+    useFocusStore.getState().resetTimerToDefault();
+    expect(useFocusStore.getState().snapshot).toMatchObject({
+      mode: 'flow',
+      phase: 'focus',
+      status: 'idle',
+      durationMs: 0,
+    });
+
+    expect(compareSemver('1.7.1', '1.7.0')).toBe(1);
+    expect(compareSemver('v1.7.1', '1.7.1')).toBe(0);
+    expect(formatTransferSize(5_510_389)).toBe('5.3 MB');
+    expect(formatTransferSpeed(512 * 1024)).toBe('512 KB/s');
+    expect(formatTransferSpeed(2.5 * 1024 * 1024)).toBe('2.5 MB/s');
   });
 });

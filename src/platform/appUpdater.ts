@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 const RELEASES_LATEST_API = 'https://api.github.com/repos/Continue-Qiu/Continue/releases/latest';
 export const RELEASES_LATEST_PAGE = 'https://github.com/Continue-Qiu/Continue/releases/latest';
@@ -11,13 +11,34 @@ export interface LatestReleaseInfo {
   htmlUrl: string;
   apkUrl: string | null;
   apkName: string | null;
+  apkSizeBytes: number | null;
   publishedAt: string | null;
 }
 
+export interface UpdateDownloadProgress {
+  phase: 'connecting' | 'downloading' | 'installing' | 'cancelled' | 'error';
+  /** 0–100；未知总大小时为 -1 */
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  speedBps: number;
+}
+
 interface AppUpdaterNativePlugin {
-  installApk: (options: { url: string; versionName?: string }) => Promise<{
-    status: 'launched' | 'permission_required';
+  installApk: (options: {
+    url: string;
+    versionName?: string;
+    expectedSizeBytes?: number;
+    background?: boolean;
+  }) => Promise<{
+    status: 'launched' | 'permission_required' | 'cancelled' | 'already_downloading';
   }>;
+  moveToBackground: () => Promise<{ ok: boolean }>;
+  cancelDownload: () => Promise<{ ok: boolean }>;
+  addListener: (
+    eventName: 'downloadProgress',
+    listenerFunc: (event: UpdateDownloadProgress) => void,
+  ) => Promise<PluginListenerHandle>;
 }
 
 const NativeAppUpdater = registerPlugin<AppUpdaterNativePlugin>('AppUpdater');
@@ -39,6 +60,18 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+export function formatTransferSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function formatTransferSpeed(bps: number): string {
+  if (!Number.isFinite(bps) || bps <= 0) return '';
+  if (bps < 1024 * 1024) return `${Math.max(1, Math.round(bps / 1024))} KB/s`;
+  return `${(bps / (1024 * 1024)).toFixed(1)} MB/s`;
+}
+
 export async function fetchLatestRelease(): Promise<LatestReleaseInfo> {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 12000);
@@ -57,7 +90,7 @@ export async function fetchLatestRelease(): Promise<LatestReleaseInfo> {
       body?: string;
       html_url?: string;
       published_at?: string;
-      assets?: Array<{ name?: string; browser_download_url?: string }>;
+      assets?: Array<{ name?: string; size?: number; browser_download_url?: string }>;
     };
 
     const tagName = data.tag_name?.trim() || '';
@@ -73,6 +106,7 @@ export async function fetchLatestRelease(): Promise<LatestReleaseInfo> {
       htmlUrl: data.html_url || RELEASES_LATEST_PAGE,
       apkUrl: apkAsset?.browser_download_url ?? null,
       apkName: apkAsset?.name ?? null,
+      apkSizeBytes: typeof apkAsset?.size === 'number' ? apkAsset.size : null,
       publishedAt: data.published_at ?? null,
     };
   } finally {
@@ -80,18 +114,152 @@ export async function fetchLatestRelease(): Promise<LatestReleaseInfo> {
   }
 }
 
+export async function moveNativeUpdateToBackground(): Promise<void> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+  try {
+    await NativeAppUpdater.moveToBackground();
+  } catch {
+    // ignore
+  }
+}
+
+export async function cancelNativeUpdateDownload(): Promise<void> {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') return;
+  try {
+    await NativeAppUpdater.cancelDownload();
+  } catch {
+    // ignore
+  }
+}
+
+export type InstallOutcome =
+  | 'launched'
+  | 'permission_required'
+  | 'cancelled'
+  | 'browser_download'
+  | 'opened_release_page';
+
 export async function triggerLatestInstall(
   release: LatestReleaseInfo,
-): Promise<'launched' | 'permission_required' | 'browser_download' | 'opened_release_page'> {
+  options?: {
+    background?: boolean;
+    onProgress?: (progress: UpdateDownloadProgress) => void;
+    signal?: AbortSignal;
+  },
+): Promise<InstallOutcome> {
+  const onProgress = options?.onProgress;
+
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android' && release.apkUrl) {
-    const result = await NativeAppUpdater.installApk({
-      url: release.apkUrl,
-      versionName: release.version,
-    });
-    return result.status;
+    let handle: PluginListenerHandle | null = null;
+    try {
+      if (onProgress) {
+        handle = await NativeAppUpdater.addListener('downloadProgress', onProgress);
+      }
+      const result = await NativeAppUpdater.installApk({
+        url: release.apkUrl,
+        versionName: release.version,
+        expectedSizeBytes: release.apkSizeBytes ?? undefined,
+        background: options?.background ?? false,
+      });
+      if (result.status === 'already_downloading') {
+        return 'launched';
+      }
+      return result.status;
+    } finally {
+      if (handle) {
+        void handle.remove();
+      }
+    }
   }
 
   if (release.apkUrl && typeof document !== 'undefined') {
+    const totalHint = release.apkSizeBytes ?? 0;
+    onProgress?.({
+      phase: 'connecting',
+      percent: 0,
+      downloadedBytes: 0,
+      totalBytes: totalHint,
+      speedBps: 0,
+    });
+
+    // 浏览器端优先尝试 ReadableStream 实时测速与进度条，跨域受限时无缝回退至浏览器原生下载
+    try {
+      const resp = await fetch(release.apkUrl, { signal: options?.signal });
+      if (resp.ok && resp.body) {
+        const headerLen = Number.parseInt(resp.headers.get('content-length') || '', 10);
+        const totalBytes = Number.isFinite(headerLen) && headerLen > 0 ? headerLen : totalHint;
+        const reader = resp.body.getReader();
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
+        let downloaded = 0;
+        let windowStart = performance.now();
+        let windowBytes = 0;
+        let speedBps = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(new Uint8Array(value));
+            downloaded += value.byteLength;
+            windowBytes += value.byteLength;
+            const now = performance.now();
+            const dt = now - windowStart;
+            if (dt >= 300) {
+              speedBps = Math.round((windowBytes * 1000) / dt);
+              windowStart = now;
+              windowBytes = 0;
+            }
+            const pct = totalBytes > 0 ? Math.min(99, Math.round((downloaded * 100) / totalBytes)) : -1;
+            onProgress?.({
+              phase: 'downloading',
+              percent: pct,
+              downloadedBytes: downloaded,
+              totalBytes,
+              speedBps,
+            });
+          }
+        }
+
+        onProgress?.({
+          phase: 'installing',
+          percent: 100,
+          downloadedBytes: downloaded,
+          totalBytes: totalBytes || downloaded,
+          speedBps,
+        });
+
+        const blob = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
+        const blobUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = release.apkName || `Continue-${release.tagName}.apk`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+        return 'browser_download';
+      }
+    } catch (err) {
+      if (options?.signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+        onProgress?.({
+          phase: 'cancelled',
+          percent: 0,
+          downloadedBytes: 0,
+          totalBytes: 0,
+          speedBps: 0,
+        });
+        return 'cancelled';
+      }
+      // GitHub Release 资源重定向跨域时直接交由浏览器原生下载管线
+    }
+
+    onProgress?.({
+      phase: 'installing',
+      percent: 100,
+      downloadedBytes: totalHint,
+      totalBytes: totalHint,
+      speedBps: 0,
+    });
     const link = document.createElement('a');
     link.href = release.apkUrl;
     if (release.apkName) link.download = release.apkName;

@@ -151,31 +151,25 @@ export function DisplayPersonalization() {
         </div>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.06fr_1fr] lg:items-start">
-          {/* 左列：实时缩放预览 + 自定义数字大小滑杆与预设 */}
+          {/* 左列：严格居中的实时缩放预览台 + 自定义数字大小滑杆与预设 */}
           <div className="space-y-4">
-            <div className="flex min-h-[112px] items-center justify-between gap-4 rounded-[20px] surface-well px-4 py-3.5 overflow-hidden">
-              <div className="standby-stage flex items-center" style={{ width: 'auto' }} aria-hidden="true">
+            <div className="relative flex min-h-[132px] flex-col items-center justify-center rounded-[20px] surface-well px-4 py-5 overflow-hidden text-center">
+              <div className="absolute top-2.5 right-3 rounded-full surface-panel px-2.5 py-0.5 text-[10px] font-medium text-[var(--ink-2)] tabular-nums">
+                {digitScalePercent}% · {STANDBY_DIGIT_STYLES.find((item) => item.id === clockDigitStyle)?.label} · {CLOCK_DIGIT_COLORS.find((item) => item.id === clockDigitColor)?.label ?? '自定义'}
+              </div>
+              <div className="standby-stage w-full pt-3" aria-hidden="true">
                 <div
-                  className="standby-preview-digits standby-digits transition-[font-size] duration-150"
+                  className="standby-preview-digits standby-digits mx-auto transition-[font-size] duration-150"
                   data-digit-style={clockDigitStyle}
                   data-testid="standby-digit-preview"
                   style={{
                     color: previewColor,
-                    fontSize: `${Math.round(56 * previewScaleClamped)}px`,
+                    fontSize: `${Math.round(50 * previewScaleClamped)}px`,
                   }}
                 >
-                  <span>25</span>
-                  <span className="mx-[0.035em] opacity-50" style={{ color: previewMuted }}>:</span>
                   <span>00</span>
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                <div className="text-xs font-medium text-[var(--ink-1)]">实时预览</div>
-                <div className="mt-1 text-[11px] text-[var(--ink-3)] tabular-nums">
-                  {digitScalePercent}% · {STANDBY_DIGIT_STYLES.find((item) => item.id === clockDigitStyle)?.label}
-                </div>
-                <div className="mt-0.5 text-[10px] text-[var(--ink-3)]">
-                  {CLOCK_DIGIT_COLORS.find((item) => item.id === clockDigitColor)?.label ?? preview ?? '自定义'}
+                  <span className="mx-[0.06em] opacity-50" style={{ color: previewMuted }}>:</span>
+                  <span>25</span>
                 </div>
               </div>
             </div>

@@ -15,6 +15,7 @@ import {
 import { useFocusStore } from '@/features/focus/store/useFocusStore';
 import { InsightsView } from '@/features/insights/components/InsightsView';
 import { SettingsView } from '@/features/settings/components/SettingsView';
+import { UpdateVersionSheet } from '@/features/settings/components/UpdateVersionSheet';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { SoundscapeView } from '@/features/soundscape/components/SoundscapeView';
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
@@ -365,6 +366,7 @@ export function AppShell() {
       )}
 
       <SessionCompleteSheet />
+      <UpdateVersionSheet />
     </div>
   );
 }

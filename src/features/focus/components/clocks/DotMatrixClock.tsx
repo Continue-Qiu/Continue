@@ -59,11 +59,12 @@ export function DotMatrixClock({
     <div
       onWheel={handleWheel}
       style={{
-        transform: 'scale(clamp(0.75, var(--clock-digit-scale, 1), 1.24))',
+        transform: 'scale(clamp(0.75, var(--clock-digit-scale, 1), 1.2))',
+        transformOrigin: 'center center',
         transition: 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
       }}
       className={cn(
-        'flex flex-col items-center justify-center w-full select-none',
+        'mx-auto flex flex-col items-center justify-center w-full select-none',
         compact ? 'max-w-[340px]' : 'max-w-[420px] min-h-[240px] sm:min-h-[296px]',
       )}
     >

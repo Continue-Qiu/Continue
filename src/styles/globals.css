@@ -1258,6 +1258,10 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 .standby-stage {
   container-type: inline-size;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .standby-digits {
@@ -1267,8 +1271,9 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
-  letter-spacing: -0.042em;
-  line-height: 0.88;
+  letter-spacing: -0.02em;
+  line-height: 0.9;
+  text-align: center;
   /* 防视觉疲劳：深色模式下略降纯白眩光，浅色模式下保持温润高对比 */
   opacity: 0.94;
 }
@@ -1277,8 +1282,9 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   display: inline-flex;
   align-items: baseline;
   justify-content: center;
-  font-size: clamp(46px, 16vw, 88px);
-  line-height: 0.9;
+  font-size: clamp(36px, 12vw, 72px);
+  line-height: 0.92;
+  white-space: nowrap;
 }
 
 /* 待机数字样式独立于全局界面字体：即使用户更换了正文字体，也能在设置中精确选择数字观感。 */
@@ -1315,62 +1321,61 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 
 .standby-stage .standby-digits[data-digit-style='rounded'] {
   font-weight: 800;
-  letter-spacing: 0.025em;
+  letter-spacing: 0.015em;
 }
 
 .standby-stage .standby-digits[data-digit-style='thin'] {
   font-weight: 300;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.01em;
 }
 
 .standby-stage .standby-digits[data-digit-style='serif'] {
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
 }
 
 .standby-stage .standby-digits[data-digit-style='mono'] {
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
 }
 
-/* 默认：手机 / 平板竖屏 — 纵向黄金矩形（宽:高 ≈ 1 : 1.618）空间分布 */
+/* 默认：手机 / 平板竖屏 — 绝对居中双行叠排，宽高双向限幅确保缩放 65%–145% 始终严丝居中 */
 .standby-stack-portrait {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-evenly;
-  width: min(76cqw, 380px);
-  min-height: min(50dvh, calc(72cqw * 1.618));
-  padding-block: clamp(8px, 2dvh, 24px);
-  gap: clamp(12px, calc(3.4dvh * clamp(0.85, var(--clock-digit-scale, 1), 1.15)), 44px);
-  line-height: 0.94;
-  font-size: clamp(48px, calc(min(36cqw, 18.5dvh) * var(--clock-digit-scale, 1)), min(244px, 27dvh));
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  padding-block: clamp(6px, 1.5dvh, 20px);
+  gap: clamp(10px, 0.16em, 38px);
+  line-height: 0.92;
+  font-size: clamp(46px, calc(min(34cqw, 18.5dvh) * var(--clock-digit-scale, 1)), min(44cqw, 25dvh, 224px));
 }
 
 .standby-row-landscape {
   display: none;
 }
 
-/* 横屏设备与宽屏桌面端：横向黄金矩形（宽:高 ≈ 1.618 : 1）匀称分布 */
+/* 横屏设备与宽屏桌面端：居中疏朗排版，双向宽高限幅杜绝放大偏右或缩小飞散 */
 @media (orientation: landscape), ((pointer: fine) and (min-width: 1025px)) {
   .standby-stage:not([data-force-stack='true']) .standby-stack-portrait {
     display: none;
   }
 
   .standby-stage:not([data-force-stack='true']) .standby-row-landscape {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    width: min(82cqw, calc(48dvh * 1.618), 880px);
-    min-height: min(48dvh, calc(78cqw / 1.618));
-    padding-inline: clamp(4px, 1.5vw, 24px);
-    line-height: 0.94;
-    font-size: clamp(54px, calc(min(20cqw, 44dvh) * var(--clock-digit-scale, 1)), min(330px, 56dvh));
+    justify-content: center;
+    width: 100%;
+    max-width: 100%;
+    white-space: nowrap;
+    line-height: 0.92;
+    font-size: clamp(50px, calc(min(21cqw, 40dvh) * var(--clock-digit-scale, 1)), min(27cqw, 52dvh, 296px));
   }
 
   .standby-stage:not([data-force-stack='true']) .standby-row-landscape[data-long='true'] {
-    width: min(88cqw, calc(44dvh * 1.618), 960px);
-    font-size: clamp(42px, calc(min(14.5cqw, 38dvh) * var(--clock-digit-scale, 1)), min(240px, 44dvh));
+    font-size: clamp(38px, calc(min(13.5cqw, 34dvh) * var(--clock-digit-scale, 1)), min(17.5cqw, 42dvh, 212px));
   }
 }
 
@@ -1379,10 +1384,15 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 }
 
 .standby-stage[data-compact='true'] .standby-row-landscape {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  width: min(78cqw, calc(44dvh * 1.618), 540px);
-  min-height: min(44dvh, calc(78cqw / 1.618));
-  font-size: clamp(48px, calc(36dvh * var(--clock-digit-scale, 1)), min(220px, 48dvh));
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: clamp(44px, calc(min(22cqw, 34dvh) * var(--clock-digit-scale, 1)), min(26cqw, 46dvh, 200px));
+}
+
+.standby-stage[data-compact='true'] .standby-row-landscape[data-long='true'] {
+  font-size: clamp(34px, calc(min(13.5cqw, 30dvh) * var(--clock-digit-scale, 1)), min(17cqw, 38dvh, 152px));
 }

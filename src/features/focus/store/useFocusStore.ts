@@ -23,11 +23,14 @@ import { readStorage, writeStorage } from '@/infrastructure/storage/localReposit
 import { STORAGE_KEYS } from '@/infrastructure/storage/storageKeys';
 import { createId } from '@/shared/utils/time';
 
+const DEFAULT_TIMER_MODE_VERSION = 2;
+
 interface PersistedFocusMeta {
   snapshot: TimerSnapshot;
   activeTagId: string;
   intention: string;
   sessionStartIso: string | null;
+  defaultModeVersion?: number;
 }
 
 interface FocusState {
@@ -66,23 +69,36 @@ interface FocusState {
   discardPendingReview: () => void;
   replaceSessions: (sessions: FocusSession[]) => void;
   deleteSession: (id: string) => void;
+  resetTimerToDefault: () => void;
 }
 
 function loadInitialFocusMeta(): PersistedFocusMeta {
   const customDurations = useSettingsStore.getState().customDurations;
   const fallback: PersistedFocusMeta = {
-    snapshot: createInitialTimer('pomodoro', customDurations, 'focus', 0),
+    snapshot: createInitialTimer('flow', customDurations, 'focus', 0),
     activeTagId: 'coding',
     intention: '',
     sessionStartIso: null,
+    defaultModeVersion: DEFAULT_TIMER_MODE_VERSION,
   };
   const stored = readStorage<Partial<PersistedFocusMeta> | null>(STORAGE_KEYS.timer, null);
   if (!stored || !stored.snapshot) return fallback;
+
+  // 旧版默认番茄钟在空闲状态下自动一次性迁移为「正向计时」默认模式
+  const shouldMigrateLegacyDefault =
+    (stored.defaultModeVersion ?? 1) < DEFAULT_TIMER_MODE_VERSION &&
+    stored.snapshot.status === 'idle' &&
+    stored.snapshot.mode === 'pomodoro' &&
+    stored.snapshot.phase === 'focus';
+
   return {
-    snapshot: stored.snapshot,
+    snapshot: shouldMigrateLegacyDefault
+      ? createInitialTimer('flow', customDurations, 'focus', 0)
+      : stored.snapshot,
     activeTagId: stored.activeTagId ?? 'coding',
     intention: typeof stored.intention === 'string' ? stored.intention : '',
-    sessionStartIso: stored.sessionStartIso ?? null,
+    sessionStartIso: shouldMigrateLegacyDefault ? null : (stored.sessionStartIso ?? null),
+    defaultModeVersion: DEFAULT_TIMER_MODE_VERSION,
   };
 }
 
@@ -92,6 +108,7 @@ function persistFocusMeta(state: FocusState): void {
     activeTagId: state.activeTagId,
     intention: state.intention,
     sessionStartIso: state.sessionStartIso,
+    defaultModeVersion: DEFAULT_TIMER_MODE_VERSION,
   };
   writeStorage(STORAGE_KEYS.timer, payload);
 }
@@ -347,5 +364,20 @@ export const useFocusStore = create<FocusState>((set, get) => ({
     const next = get().sessions.filter((item) => item.id !== id);
     set({ sessions: next });
     writeStorage(STORAGE_KEYS.sessions, next);
+  },
+
+  resetTimerToDefault: () => {
+    const customDurations = useSettingsStore.getState().customDurations;
+    set({
+      snapshot: createInitialTimer('flow', customDurations, 'focus', 0),
+      activeTagId: 'coding',
+      intention: '',
+      sessionStartIso: null,
+      pendingReview: null,
+      zenMode: false,
+      hudAwake: true,
+      idleSnapped: false,
+    });
+    persistFocusMeta(get());
   },
 }));
