@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SceneVideoCachePlugin.class);
         registerPlugin(FocusNativePlugin.class);
         registerPlugin(WebDavBridgePlugin.class);
+        registerPlugin(LocalVaultPlugin.class);
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();

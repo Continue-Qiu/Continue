@@ -15,6 +15,7 @@ import {
 } from '@/features/settings/store/useSettingsStore';
 import { formatBytesCompact } from '@/infrastructure/media/sceneVideoCache';
 import { buildBackupPayload, parseBackupFile } from '@/infrastructure/storage/localRepository';
+import { mergeVaultCandidates } from '@/infrastructure/storage/localVault';
 import {
   buildBasicAuthHeader,
   decodeBackupSnapshot,
@@ -142,5 +143,42 @@ describe('P0-1 / P1 — 按需视频镜像、专注护栏与 WebDAV 无账号同
     expect(formatTransferSize(5_510_389)).toBe('5.3 MB');
     expect(formatTransferSpeed(512 * 1024)).toBe('512 KB/s');
     expect(formatTransferSpeed(2.5 * 1024 * 1024)).toBe('2.5 MB/s');
+
+    const a = buildBackupPayload({
+      sessions: [
+        {
+          id: 'vault-1',
+          mode: 'flow',
+          phase: 'focus',
+          tagId: 'coding',
+          durationSec: 1200,
+          startedAt: '2026-12-28T09:00:00.000Z',
+          completedAt: '2026-12-28T09:20:00.000Z',
+        },
+      ],
+      settings: { theme: 'obsidian' },
+      sound: {},
+    });
+    const b = {
+      ...buildBackupPayload({
+        sessions: [
+          {
+            id: 'vault-2',
+            mode: 'flow',
+            phase: 'focus',
+            tagId: 'writing',
+            durationSec: 1800,
+            startedAt: '2026-12-28T10:00:00.000Z',
+            completedAt: '2026-12-28T10:30:00.000Z',
+          },
+        ],
+        settings: { theme: 'forest' },
+        sound: {},
+      }),
+      exportedAt: '2026-12-29T00:00:00.000Z',
+    };
+    const mergedVault = mergeVaultCandidates([a, null, b]);
+    expect(mergedVault?.sessions.map((s) => s.id)).toEqual(['vault-2', 'vault-1']);
+    expect((mergedVault?.settings as { theme?: string })?.theme).toBe('forest');
   });
 });

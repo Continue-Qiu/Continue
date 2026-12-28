@@ -14,6 +14,7 @@ import { cn } from '@/shared/utils/cn';
  */
 export function StandByClock({
   formattedTime,
+  displayMs,
   phase,
   phaseLabel,
   status,
@@ -23,6 +24,7 @@ export function StandByClock({
 }: ClockFaceProps) {
   const isBreak = phase !== 'focus';
   const isRunning = status === 'running';
+  const isMinuteCadence = isRunning && displayMs >= 60_000;
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
   const accentColor = isBreak ? 'var(--accent-break)' : 'var(--accent)';
   const theme = useSettingsStore((state) => state.theme);
@@ -98,7 +100,10 @@ export function StandByClock({
             <span key={idx} className="inline-flex items-center justify-center">
               {idx > 0 && (
                 <span
-                  className="-translate-y-[0.04em] inline-block mx-[0.09em] transition-opacity duration-300"
+                  className={cn(
+                    '-translate-y-[0.04em] inline-block mx-[0.09em] transition-opacity duration-300',
+                    isMinuteCadence && 'colon-calm-breath',
+                  )}
                   style={{
                     color: colonColor,
                     opacity: isRunning ? 0.78 : 0.42,

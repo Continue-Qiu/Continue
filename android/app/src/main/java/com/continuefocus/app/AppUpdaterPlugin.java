@@ -3,8 +3,12 @@ package com.continuefocus.app;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -19,22 +23,26 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Locale;
 
 /**
  * Android 原生应用内更新插件
+ * - 使用 Android 官方 PackageInstaller.Session 将 APK 写入系统暂存区，彻底解决覆盖安装自身时 FileProvider 断连导致的无法覆盖安装问题
  * - 实时上报下载进度（百分比 / 已下载字节 / 总大小 / 实时速率）
- * - 支持「转入后台更新」：在 Android 通知栏展示原生下载进度条，完成后弹出点击安装通知并自动拉起系统安装程序
- * - 支持中途取消下载并安全清理临时文件
+ * - 支持「转入后台更新」（通知栏原生下载进度条 + 完成后一键确认安装）与中途取消
  */
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
     private static final String CHANNEL_ID = "continue_app_update_v1";
     private static final int NOTIFICATION_ID = 20262;
+    private static volatile WeakReference<AppUpdaterPlugin> activeInstance = new WeakReference<>(null);
 
     private volatile boolean downloading = false;
     private volatile boolean inBackground = false;
@@ -43,6 +51,32 @@ public class AppUpdaterPlugin extends Plugin {
     private volatile int lastPercent = 0;
     private volatile long lastDownloaded = 0L;
     private volatile long lastTotal = -1L;
+
+    @Override
+    public void load() {
+        super.load();
+        activeInstance = new WeakReference<>(this);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (activeInstance.get() == this) {
+            activeInstance.clear();
+        }
+        super.handleOnDestroy();
+    }
+
+    public static void notifyInstallResult(String status, String message, Intent pendingActionIntent) {
+        AppUpdaterPlugin plugin = activeInstance.get();
+        if (plugin == null) return;
+        if (pendingActionIntent != null) {
+            plugin.showReadyToInstallNotification(pendingActionIntent);
+        }
+        JSObject data = new JSObject();
+        data.put("status", status);
+        data.put("message", message != null ? message : "");
+        plugin.notifyListeners("installResult", data, true);
+    }
 
     @PluginMethod
     public void moveToBackground(PluginCall call) {
@@ -115,9 +149,13 @@ public class AppUpdaterPlugin extends Plugin {
 
         new Thread(() -> {
             HttpURLConnection conn = null;
-            File tmpFile = new File(getContext().getCacheDir(), "continue-latest.apk.part");
+            File baseDir = getContext().getExternalCacheDir();
+            if (baseDir == null) {
+                baseDir = getContext().getCacheDir();
+            }
+            File tmpFile = new File(baseDir, "continue-latest.apk.part");
             try {
-                File outFile = new File(getContext().getCacheDir(), "continue-latest.apk");
+                File outFile = new File(baseDir, "continue-latest.apk");
 
                 String currentUrl = rawUrl.trim();
                 for (int hops = 0; hops < 6; hops++) {
@@ -218,33 +256,20 @@ public class AppUpdaterPlugin extends Plugin {
                     throw new IllegalStateException("Failed to prepare APK file");
                 }
 
+                // 校验下载的 APK 包完整性与包名一致性，防止损坏包导致无法覆盖安装
+                validateDownloadedApk(outFile);
+
                 long finalBytes = outFile.length();
                 lastPercent = 100;
                 lastDownloaded = finalBytes;
                 lastTotal = finalBytes;
                 emitProgress("installing", 100, finalBytes, finalBytes, currentSpeedBps);
 
-                Uri contentUri = FileProvider.getUriForFile(
-                    getContext(),
-                    getContext().getPackageName() + ".fileprovider",
-                    outFile
-                );
-
-                Intent installIntent = new Intent(Intent.ACTION_VIEW);
-                installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
-                installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-
-                if (inBackground) {
-                    showReadyToInstallNotification(installIntent);
-                } else {
+                boolean committedWithSession = installViaPackageInstallerSession(outFile);
+                if (!committedWithSession) {
+                    launchLegacyActionViewInstaller(outFile);
+                } else if (!inBackground) {
                     cancelNotification();
-                }
-
-                try {
-                    getContext().startActivity(installIntent);
-                } catch (Exception ignored) {
-                    // Android 后台限制无法直接拉起时，用户可通过系统通知栏一键点击安装
-                    showReadyToInstallNotification(installIntent);
                 }
 
                 JSObject res = new JSObject();
@@ -263,6 +288,108 @@ public class AppUpdaterPlugin extends Plugin {
                 }
             }
         }).start();
+    }
+
+    private void validateDownloadedApk(File apkFile) throws Exception {
+        if (!apkFile.isFile() || apkFile.length() < 100 * 1024L) {
+            throw new IllegalStateException("安装包不完整或已损坏");
+        }
+        try (FileInputStream fis = new FileInputStream(apkFile)) {
+            byte[] magic = new byte[4];
+            if (fis.read(magic) != 4 || magic[0] != 'P' || magic[1] != 'K') {
+                throw new IllegalStateException("下载内容不是有效的 APK 安装包");
+            }
+        }
+        PackageManager pm = getContext().getPackageManager();
+        PackageInfo archiveInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
+        if (archiveInfo == null || !getContext().getPackageName().equals(archiveInfo.packageName)) {
+            throw new IllegalStateException("安装包校验失败：应用包名不匹配");
+        }
+    }
+
+    /**
+     * 使用 Android 官方 PackageInstaller.Session 将 APK 流式写入系统暂存区后再提交安装。
+     * 即使系统在覆盖安装期间终止当前进程，系统暂存区仍保有完整 APK，彻底消除 FileProvider 断连导致的无法覆盖安装。
+     */
+    private boolean installViaPackageInstallerSession(File apkFile) {
+        PackageInstaller.Session session = null;
+        try {
+            PackageInstaller installer = getContext().getPackageManager().getPackageInstaller();
+            PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL
+            );
+            params.setAppPackageName(getContext().getPackageName());
+            params.setSize(apkFile.length());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+            }
+
+            int sessionId = installer.createSession(params);
+            session = installer.openSession(sessionId);
+
+            try (InputStream in = new BufferedInputStream(new FileInputStream(apkFile));
+                 OutputStream out = session.openWrite("continue-update.apk", 0, apkFile.length())) {
+                byte[] buffer = new byte[32 * 1024];
+                int n;
+                while ((n = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, n);
+                }
+                session.fsync(out);
+            }
+
+            Intent callbackIntent = new Intent(getContext(), UpdateInstallReceiver.class);
+            callbackIntent.setAction(UpdateInstallReceiver.ACTION_INSTALL_RESULT);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                flags |= PendingIntent.FLAG_MUTABLE;
+            }
+            PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                getContext(),
+                sessionId,
+                callbackIntent,
+                flags
+            );
+            session.commit(pendingIntent.getIntentSender());
+            session.close();
+            session = null;
+            return true;
+        } catch (Exception ignored) {
+            if (session != null) {
+                try {
+                    session.abandon();
+                } catch (Exception ignoredClose) {
+                    // ignore
+                }
+            }
+            return false;
+        }
+    }
+
+    private void launchLegacyActionViewInstaller(File outFile) {
+        Uri contentUri = FileProvider.getUriForFile(
+            getContext(),
+            getContext().getPackageName() + ".fileprovider",
+            outFile
+        );
+
+        Intent installIntent = new Intent(Intent.ACTION_VIEW);
+        installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+        installIntent.setClipData(ClipData.newRawUri("", contentUri));
+        installIntent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK
+        );
+
+        if (inBackground) {
+            showReadyToInstallNotification(installIntent);
+        } else {
+            cancelNotification();
+        }
+
+        try {
+            getContext().startActivity(installIntent);
+        } catch (Exception ignored) {
+            showReadyToInstallNotification(installIntent);
+        }
     }
 
     private void cleanupPart(File file) {
@@ -362,7 +489,7 @@ public class AppUpdaterPlugin extends Plugin {
             .setSmallIcon(R.drawable.ic_stat_continue)
             .setColor(Color.parseColor("#5CA07B"))
             .setContentTitle(title)
-            .setContentText("点击立即安装最新版本")
+            .setContentText("点击立即覆盖安装，原有专注数据不会丢失")
             .setContentIntent(pendingInstall)
             .setAutoCancel(true)
             .setOngoing(false);

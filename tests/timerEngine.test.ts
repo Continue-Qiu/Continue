@@ -11,6 +11,7 @@ import {
   startTimer,
 } from '@/domain/engine/timerEngine';
 import type { DurationConfig } from '@/domain/models/focus';
+import { formatFocusDisplayMs } from '@/shared/utils/time';
 
 const customConfig: DurationConfig = {
   focusMinutes: 30,
@@ -96,5 +97,27 @@ describe('timerEngine — 零漂移状态机', () => {
     const skipped = skipPhase(initial, customConfig);
     expect(skipped.phase).toBe('shortBreak');
     expect(skipped.durationMs).toBe(5 * 60_000);
+  });
+
+  it('专注显示在 60 秒内展示分秒，达到 60 秒后切换为时:分', () => {
+    // 正向计时（stopwatch）
+    expect(formatFocusDisplayMs(0, true)).toBe('00:00');
+    expect(formatFocusDisplayMs(1_000, true)).toBe('00:01');
+    expect(formatFocusDisplayMs(59_999, true)).toBe('00:59');
+    expect(formatFocusDisplayMs(60_000, true)).toBe('00:01');
+    expect(formatFocusDisplayMs(119_999, true)).toBe('00:01');
+    expect(formatFocusDisplayMs(120_000, true)).toBe('00:02');
+    expect(formatFocusDisplayMs(3_599_000, true)).toBe('00:59');
+    expect(formatFocusDisplayMs(3_600_000, true)).toBe('01:00');
+    expect(formatFocusDisplayMs(5_700_000, true)).toBe('01:35');
+
+    // 倒计时（countdown）
+    expect(formatFocusDisplayMs(0, false)).toBe('00:00');
+    expect(formatFocusDisplayMs(1_000, false)).toBe('00:01');
+    expect(formatFocusDisplayMs(59_000, false)).toBe('00:59');
+    expect(formatFocusDisplayMs(60_000, false)).toBe('00:01');
+    expect(formatFocusDisplayMs(1_500_000, false)).toBe('00:25');
+    expect(formatFocusDisplayMs(3_600_000, false)).toBe('01:00');
+    expect(formatFocusDisplayMs(5_400_000, false)).toBe('01:30');
   });
 });

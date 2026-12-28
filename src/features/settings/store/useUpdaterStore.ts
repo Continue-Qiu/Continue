@@ -1,10 +1,19 @@
 import { create } from 'zustand';
 import { version as APP_VERSION } from '../../../../package.json';
+import { useFocusStore } from '@/features/focus/store/useFocusStore';
+import {
+  extractPersistedSettings,
+  useSettingsStore,
+} from '@/features/settings/store/useSettingsStore';
+import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
+import { buildBackupPayload } from '@/infrastructure/storage/localRepository';
+import { saveSnapshotToLocalVault } from '@/infrastructure/storage/localVault';
 import {
   cancelNativeUpdateDownload,
   compareSemver,
   fetchLatestRelease,
   moveNativeUpdateToBackground,
+  subscribeNativeInstallResult,
   triggerLatestInstall,
   type LatestReleaseInfo,
   type UpdateDownloadProgress,
@@ -111,6 +120,37 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
     activeAbortController = new AbortController();
 
     const totalHint = release.apkSizeBytes ?? 0;
+    // 更新拉起前强制落盘至本机持久化保险库（含 Documents/Continue），确保任何更新或重装场景零数据丢失
+    const focusState = useFocusStore.getState();
+    const settingsState = useSettingsStore.getState();
+    const soundState = useSoundStore.getState();
+    void saveSnapshotToLocalVault(
+      buildBackupPayload({
+        sessions: focusState.sessions,
+        settings: extractPersistedSettings(settingsState),
+        sound: {
+          masterVolume: soundState.masterVolume,
+          levels: soundState.levels,
+          activePresetId: soundState.activePresetId,
+          backdropPresetId: soundState.backdropPresetId,
+        },
+      }),
+    );
+
+    const unsubscribeInstallResult = subscribeNativeInstallResult((ev) => {
+      if (ev.status === 'signature_conflict' || ev.status === 'failed' || ev.status === 'storage_full') {
+        set({
+          phase: 'ready',
+          inBackground: false,
+          sheetOpen: true,
+          hint: ev.message,
+        });
+        useToastStore.getState().push(ev.message, 'warning');
+      } else if (ev.status === 'aborted') {
+        set({ phase: 'ready', inBackground: false, hint: ev.message });
+      }
+    });
+
     set({
       release,
       hasNewer: compareSemver(release.version, APP_VERSION) > 0,
@@ -200,6 +240,7 @@ export const useUpdaterStore = create<UpdaterState>((set, get) => ({
       }
     } finally {
       activeAbortController = null;
+      window.setTimeout(unsubscribeInstallResult, 60_000);
     }
   },
 

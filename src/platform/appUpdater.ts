@@ -24,6 +24,11 @@ export interface UpdateDownloadProgress {
   speedBps: number;
 }
 
+export interface UpdateInstallResultEvent {
+  status: 'installed' | 'aborted' | 'signature_conflict' | 'storage_full' | 'background_confirm_needed' | 'failed';
+  message: string;
+}
+
 interface AppUpdaterNativePlugin {
   installApk: (options: {
     url: string;
@@ -35,10 +40,14 @@ interface AppUpdaterNativePlugin {
   }>;
   moveToBackground: () => Promise<{ ok: boolean }>;
   cancelDownload: () => Promise<{ ok: boolean }>;
-  addListener: (
+  addListener: ((
     eventName: 'downloadProgress',
     listenerFunc: (event: UpdateDownloadProgress) => void,
-  ) => Promise<PluginListenerHandle>;
+  ) => Promise<PluginListenerHandle>) &
+    ((
+      eventName: 'installResult',
+      listenerFunc: (event: UpdateInstallResultEvent) => void,
+    ) => Promise<PluginListenerHandle>);
 }
 
 const NativeAppUpdater = registerPlugin<AppUpdaterNativePlugin>('AppUpdater');
@@ -121,6 +130,29 @@ export async function moveNativeUpdateToBackground(): Promise<void> {
   } catch {
     // ignore
   }
+}
+
+export function subscribeNativeInstallResult(
+  onResult: (event: UpdateInstallResultEvent) => void,
+): () => void {
+  if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'android') {
+    return () => {};
+  }
+  let disposed = false;
+  let handleRef: PluginListenerHandle | null = null;
+  void NativeAppUpdater.addListener('installResult', onResult)
+    .then((handle) => {
+      if (disposed) {
+        void handle.remove();
+      } else {
+        handleRef = handle;
+      }
+    })
+    .catch(() => {});
+  return () => {
+    disposed = true;
+    if (handleRef) void handleRef.remove();
+  };
 }
 
 export async function cancelNativeUpdateDownload(): Promise<void> {

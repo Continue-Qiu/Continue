@@ -22,6 +22,29 @@ export function formatStopwatchMs(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 }
 
+/**
+ * 专注主舞台防疲劳时间格式：
+ * - 不足 60 秒（00:00–00:59）：显示「分:秒」（MM:SS），即时确认计时已启动或最后 1 分钟收尾；
+ * - 达到或超过 60 秒（>= 1 分钟）：自动切换为「时:分」（HH:MM，如 00:01、00:25、01:00），
+ *   隐藏每秒跳动以消除视觉疲劳并始终保持双组大字居中排版。
+ */
+export function formatFocusDisplayMs(ms: number, isStopwatch: boolean): string {
+  const totalSeconds = isStopwatch
+    ? Math.max(0, Math.floor(ms / 1000))
+    : Math.max(0, Math.ceil(ms / 1000));
+
+  if (totalSeconds < 60) {
+    return `00:${String(totalSeconds).padStart(2, '0')}`;
+  }
+
+  const totalMinutes = isStopwatch
+    ? Math.floor(totalSeconds / 60)
+    : Math.ceil(totalSeconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
 export function formatMinutesCn(minutes: number): string {
   if (minutes <= 0) return '0 分钟';
   if (minutes < 60) return `${minutes} 分钟`;

@@ -8,12 +8,14 @@ import { cn } from '@/shared/utils/cn';
  */
 export function EditorialClock({
   formattedTime,
+  displayMs,
   status,
   isStopwatch,
   compact = false,
   onAdjust,
 }: ClockFaceProps) {
   const canWheel = status === 'idle' && !isStopwatch && Boolean(onAdjust);
+  const isMinuteCadence = status === 'running' && displayMs >= 60_000;
   const timeParts = formattedTime.split(':');
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
@@ -45,7 +47,12 @@ export function EditorialClock({
         {timeParts.map((part, idx) => (
           <span key={idx} className="inline-flex items-baseline justify-center">
             {idx > 0 && (
-              <span className="mx-[0.12em] text-[var(--ink-3)] font-thin">
+              <span
+                className={cn(
+                  'mx-[0.12em] text-[var(--ink-3)] font-thin',
+                  isMinuteCadence && 'colon-calm-breath',
+                )}
+              >
                 :
               </span>
             )}

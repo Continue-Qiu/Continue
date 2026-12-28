@@ -45,6 +45,11 @@ import {
   generateDemoSessions,
   parseBackupFile,
 } from '@/infrastructure/storage/localRepository';
+import {
+  pickLocalDocumentsBackup,
+  saveSnapshotToLocalVault,
+} from '@/infrastructure/storage/localVault';
+import { mergeFocusSessions } from '@/infrastructure/sync/webdavSync';
 import { platform } from '@/platform';
 import { RELEASES_LATEST_PAGE } from '@/platform/appUpdater';
 import { Button } from '@/shared/components/Button';
@@ -272,8 +277,59 @@ export function SettingsView() {
       },
     });
     downloadBackupFile(payload);
+    void saveSnapshotToLocalVault(payload);
     triggerTactile('complete');
-    pushToast('已导出备份文件', 'success');
+    pushToast('已导出备份并写入本机保险库', 'success');
+  };
+
+  const handleSaveLocalVaultNow = async () => {
+    const soundState = useSoundStore.getState();
+    const settingsState = useSettingsStore.getState();
+    const payload = buildBackupPayload({
+      sessions,
+      settings: extractPersistedSettings(settingsState),
+      sound: {
+        masterVolume: soundState.masterVolume,
+        levels: soundState.levels,
+        activePresetId: soundState.activePresetId,
+        backdropPresetId: soundState.backdropPresetId,
+      },
+    });
+    const res = await saveSnapshotToLocalVault(payload);
+    triggerTactile(res.ok ? 'complete' : 'reset');
+    pushToast(
+      res.ok ? `已实时保存至 ${res.locationLabel}` : '本机保险库写入失败，请尝试导出 JSON',
+      res.ok ? 'success' : 'warning',
+    );
+  };
+
+  const handleRestoreFromLocalDocuments = async () => {
+    triggerTactile('press');
+    if (caps.runtime !== 'capacitor') {
+      fileInputRef.current?.click();
+      return;
+    }
+    try {
+      const picked = await pickLocalDocumentsBackup();
+      if (picked.cancelled) return;
+      if (!picked.payload) {
+        pushToast('所选文件不是有效的 Continue 备份', 'warning');
+        return;
+      }
+      const merged = mergeFocusSessions(sessions, picked.payload.sessions);
+      replaceSessions(merged);
+      if (picked.payload.settings && typeof picked.payload.settings === 'object') {
+        hydrateSettings(picked.payload.settings as Parameters<typeof hydrateSettings>[0]);
+      }
+      if (picked.payload.sound && typeof picked.payload.sound === 'object') {
+        hydrateSound(picked.payload.sound as Parameters<typeof hydrateSound>[0]);
+      }
+      syncCustomDurations();
+      triggerTactile('complete');
+      pushToast(`已合并恢复，当前共 ${merged.length} 条专注记录`, 'success');
+    } catch {
+      pushToast('读取本机文档备份失败', 'warning');
+    }
   };
 
   const handleImportChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -757,9 +813,28 @@ export function SettingsView() {
           <SettingsDisclosure
             icon={Database}
             title="数据与备份"
-            description="JSON 导入导出、WebDAV 与跨端快照"
+            description="本机持久化防丢失、JSON 导入导出与 WebDAV"
             badge={`${sessions.length} 条记录`}
           >
+            <div className="rounded-2xl surface-well px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5 text-[11px]">
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--ink-1)]">本机持久化保险库（自动开启）</div>
+                <div className="text-[var(--ink-3)] mt-0.5 leading-relaxed">
+                  {caps.runtime === 'capacitor'
+                    ? '每次专注自动双写至私有存储与 Documents/Continue，覆盖或重装不丢记录。'
+                    : '自动镜像至本地 IndexedDB，并支持随时导出 JSON 文件留存。'}
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5 shrink-0">
+                <Button variant="secondary" size="sm" onClick={() => void handleSaveLocalVaultNow()}>
+                  立即存入本机
+                </Button>
+                <Button variant="subtle" size="sm" onClick={() => void handleRestoreFromLocalDocuments()}>
+                  {caps.runtime === 'capacitor' ? '从 Documents 恢复' : '选择文件恢复'}
+                </Button>
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" onClick={handleExportBackup}>
                 <Download className="h-3.5 w-3.5" />

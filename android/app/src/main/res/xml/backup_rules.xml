@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- 仅白名单备份本机持久化保险库与偏好设置（自动排除 scene_videos 等大体积缓存，避免超出配额） -->
+    <include domain="file" path="continue_vault" />
+    <include domain="sharedpref" path="." />
+</full-backup-content>

@@ -14,7 +14,7 @@ import { playChime } from '@/infrastructure/audio/chimePlayer';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { platform } from '@/platform';
 import { useToastStore } from '@/shared/store/useToastStore';
-import { formatStopwatchMs, formatTimerMs } from '@/shared/utils/time';
+import { formatFocusDisplayMs } from '@/shared/utils/time';
 
 export type AppTabId = 'focus' | 'sound' | 'insights' | 'settings';
 
@@ -138,9 +138,7 @@ export function useGlobalFocusRuntime(options: {
   }, [snapshot.status, wakeLockEnabled]);
 
   const view = computeTimerView(snapshot, nowMs);
-  const formattedTime = view.isStopwatch
-    ? formatStopwatchMs(view.displayMs)
-    : formatTimerMs(view.displayMs);
+  const formattedTime = formatFocusDisplayMs(view.displayMs, view.isStopwatch);
 
   // Android 锁屏/通知栏快捷操作按钮双向同步（暂停 / 继续 / 结束）
   useEffect(() => {
@@ -164,9 +162,7 @@ export function useGlobalFocusRuntime(options: {
   useEffect(() => {
     const latestSnapshot = useFocusStore.getState().snapshot;
     const latestView = computeTimerView(latestSnapshot, Date.now());
-    const latestTime = latestView.isStopwatch
-      ? formatStopwatchMs(latestView.displayMs)
-      : formatTimerMs(latestView.displayMs);
+    const latestTime = formatFocusDisplayMs(latestView.displayMs, latestView.isStopwatch);
     void platform.nativeFocus.syncTimerState({
       status: latestSnapshot.status,
       phaseLabel: PHASE_LABEL_MAP[latestSnapshot.phase],
@@ -399,9 +395,7 @@ export function useTimerDisplay() {
   }, [snapshot.status, snapshot.startedAtMs]);
 
   const view = computeTimerView(snapshot, nowMs);
-  const formattedTime = view.isStopwatch
-    ? formatStopwatchMs(view.displayMs)
-    : formatTimerMs(view.displayMs);
+  const formattedTime = formatFocusDisplayMs(view.displayMs, view.isStopwatch);
 
   return {
     view,
