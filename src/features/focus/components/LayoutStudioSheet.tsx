@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { ACCENT_PRESETS, DOCK_ITEM_CATALOG } from '@/domain/constants/presets';
-import type { DockItemId, NavPosition, SurfaceStyleId } from '@/domain/models/focus';
+import type { DockItemId, SurfaceStyleId } from '@/domain/models/focus';
 import {
   CLOCK_DIGIT_SCALE_DEFAULT,
   CLOCK_DIGIT_SCALE_MAX,
@@ -80,7 +80,6 @@ function MiniSwitch({
 export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
   const theme = useSettingsStore((s) => s.theme);
   const surfaceStyle = useSettingsStore((s) => s.surfaceStyle);
-  const navPosition = useSettingsStore((s) => s.navPosition);
   const clockDigitScale = useSettingsStore((s) => s.clockDigitScale);
   const clockScale = useSettingsStore((s) => s.clockScale);
   const showStatusLine = useSettingsStore((s) => s.showStatusLine);
@@ -92,7 +91,6 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
   const accentPreset = useSettingsStore((s) => s.accentPreset);
 
   const setSurfaceStyle = useSettingsStore((s) => s.setSurfaceStyle);
-  const setNavPosition = useSettingsStore((s) => s.setNavPosition);
   const setClockDigitScale = useSettingsStore((s) => s.setClockDigitScale);
   const setClockScale = useSettingsStore((s) => s.setClockScale);
   const toggleLayoutFlag = useSettingsStore((s) => s.toggleLayoutFlag);
@@ -146,12 +144,12 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
       open={open}
       onClose={onClose}
       title="界面与布局工坊"
-      subtitle="统一调节导航位置、时钟数字大小、表盘缩放与液态玻璃材质。"
+      subtitle="统一调节时钟数字大小、表盘缩放与液态玻璃材质。"
       className="sm:max-w-[540px]"
     >
       <div className="space-y-4">
-        {/* 1. 界面材质与导航栏位置 */}
-        <section className="rounded-2xl p-4 surface-well space-y-3">
+        {/* 1. 界面材质 */}
+        <section className="rounded-2xl p-4 surface-well">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--ink-2)]">界面材质</span>
             <SegmentedControl<SurfaceStyleId>
@@ -162,21 +160,6 @@ export function LayoutStudioSheet({ open, onClose }: LayoutStudioSheetProps) {
               ]}
               value={surfaceStyle}
               onChange={setSurfaceStyle}
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-2 border-t border-[var(--hairline)] pt-3">
-            <span className="text-xs font-medium text-[var(--ink-2)]">导航栏位置</span>
-            <SegmentedControl<NavPosition>
-              size="sm"
-              options={[
-                { id: 'auto', label: '自适应' },
-                { id: 'bottom', label: '底胶囊' },
-                { id: 'left', label: '左悬浮' },
-                { id: 'top', label: '顶浮岛' },
-              ]}
-              value={navPosition}
-              onChange={setNavPosition}
             />
           </div>
         </section>

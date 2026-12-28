@@ -50,20 +50,14 @@ const AUTO_SNAP_IDLE_MS = 3200;
 
 function resolveStagePadding(
   formFactor: DeviceFormFactor,
-  effectiveNav: EffectiveNavLayout,
+  _effectiveNav: EffectiveNavLayout,
 ): { top: string; bottom: string } {
-  if (effectiveNav === 'bottom') {
-    return formFactor === 'tablet' || formFactor === 'desktop'
-      ? { top: '24px', bottom: '92px' }
-      : { top: '18px', bottom: '84px' };
-  }
-  if (effectiveNav === 'top') {
-    return { top: '68px', bottom: '28px' };
-  }
   if (formFactor === 'phone-landscape') {
-    return { top: '10px', bottom: '10px' };
+    return { top: '8px', bottom: '62px' };
   }
-  return { top: '20px', bottom: '24px' };
+  return formFactor === 'tablet' || formFactor === 'desktop'
+    ? { top: '24px', bottom: '92px' }
+    : { top: '18px', bottom: '84px' };
 }
 
 export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
@@ -625,12 +619,12 @@ export function FocusView({ formFactor, effectiveNav }: FocusViewProps) {
     },
   };
 
-  // 1. 手机横屏桌面时钟布局（StandBy 待机巨幕表盘走居中全铺巨幕布局，占满视觉中心）
+  // 1. 手机横屏桌面时钟布局（为底部统一悬浮导航留出安全底距）
   if (isLandscapePhone && clockFace !== 'standby') {
     return (
       <div
         {...interactionHandlers}
-        className="relative flex flex-row items-center justify-center gap-8 lg:gap-12 h-full min-h-full w-full px-6 py-3"
+        className="relative flex flex-row items-center justify-center gap-8 lg:gap-12 h-full min-h-full w-full px-6 pt-3 pb-[62px]"
       >
         <div className="relative shrink-0">
           {clock(true)}
