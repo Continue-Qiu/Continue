@@ -2,7 +2,14 @@ import type { SoundProfileId } from '@/domain/models/focus';
 import { useSettingsStore } from '@/features/settings/store/useSettingsStore';
 import { platform } from '@/platform';
 
-export type TactileKind = 'detent' | 'press' | 'toggle' | 'complete' | 'reset';
+export type TactileKind =
+  | 'detent'
+  | 'press'
+  | 'toggle'
+  | 'complete'
+  | 'reset'
+  | 'dropletStart'
+  | 'dropletPause';
 
 let audioCtx: AudioContext | null = null;
 let clickNoiseBuf: AudioBuffer | null = null;
@@ -350,12 +357,60 @@ function playZen(ctx: AudioContext, kind: TactileKind, now: number): void {
   }
 }
 
+/**
+ * 湖面水滴声学合成（基于真实水泡 Minnaert 共振上滑正弦波 + 柔润泛音）
+ */
+function playWaterDroplet(ctx: AudioContext, isStart: boolean, now: number): void {
+  // 1. 主水泡共振（水滴落水瞬间的特征性快速上扬正弦）
+  const bubble = ctx.createOscillator();
+  const bubbleEnv = ctx.createGain();
+  bubble.type = 'sine';
+  if (isStart) {
+    bubble.frequency.setValueAtTime(380, now);
+    bubble.frequency.exponentialRampToValueAtTime(1060, now + 0.052);
+  } else {
+    bubble.frequency.setValueAtTime(520, now);
+    bubble.frequency.exponentialRampToValueAtTime(840, now + 0.044);
+  }
+
+  bubbleEnv.gain.setValueAtTime(0.0001, now);
+  bubbleEnv.gain.linearRampToValueAtTime(isStart ? 0.075 : 0.052, now + 0.005);
+  bubbleEnv.gain.exponentialRampToValueAtTime(0.0001, now + (isStart ? 0.095 : 0.075));
+
+  bubble.connect(bubbleEnv);
+  connectStereo(ctx, bubbleEnv, 0);
+  bubble.start(now);
+  bubble.stop(now + 0.11);
+
+  // 2. 清澈二次微泛音（模拟水面涟漪余韵）
+  const shimmer = ctx.createOscillator();
+  const shimmerEnv = ctx.createGain();
+  shimmer.type = 'sine';
+  const startDelay = 0.024;
+  shimmer.frequency.setValueAtTime(isStart ? 1320 : 960, now + startDelay);
+  shimmer.frequency.exponentialRampToValueAtTime(isStart ? 1680 : 780, now + startDelay + 0.068);
+
+  shimmerEnv.gain.setValueAtTime(0.0001, now + startDelay);
+  shimmerEnv.gain.linearRampToValueAtTime(isStart ? 0.022 : 0.015, now + startDelay + 0.008);
+  shimmerEnv.gain.exponentialRampToValueAtTime(0.0001, now + startDelay + 0.085);
+
+  shimmer.connect(shimmerEnv);
+  connectStereo(ctx, shimmerEnv, isStart ? 0.1 : -0.1);
+  shimmer.start(now + startDelay);
+  shimmer.stop(now + startDelay + 0.1);
+}
+
 export function playTactileSound(kind: TactileKind, profileOverride?: SoundProfileId): void {
   const ctx = getCtx();
   if (!ctx) return;
 
   const profile = profileOverride ?? useSettingsStore.getState().soundProfile ?? 'crystal';
   const now = ctx.currentTime;
+
+  if (kind === 'dropletStart' || kind === 'dropletPause') {
+    playWaterDroplet(ctx, kind === 'dropletStart', now);
+    return;
+  }
 
   if (profile === 'mechanical') {
     playMechanical(ctx, kind, now);
@@ -367,7 +422,12 @@ export function playTactileSound(kind: TactileKind, profileOverride?: SoundProfi
 }
 
 export function triggerTactile(kind: TactileKind): void {
-  const hapticStyle = kind === 'complete' ? 'success' : kind === 'press' ? 'medium' : 'light';
+  const hapticStyle =
+    kind === 'complete'
+      ? 'success'
+      : kind === 'press' || kind === 'dropletStart'
+        ? 'medium'
+        : 'light';
   platform.haptics.trigger(hapticStyle);
   if (useSettingsStore.getState().tactileSoundEnabled) {
     playTactileSound(kind);

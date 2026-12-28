@@ -15,6 +15,7 @@ import { SoundscapeView } from '@/features/soundscape/components/SoundscapeView'
 import { useSoundStore } from '@/features/soundscape/store/useSoundStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
 import { platform } from '@/platform';
+import { consumeTopBackDismiss } from '@/platform/lifecycle';
 import { useDeviceProfile } from '@/platform/useDeviceProfile';
 
 export type EffectiveNavLayout = 'bottom';
@@ -60,6 +61,7 @@ export function AppShell() {
 
   useEffect(() => {
     const onPopState = () => {
+      if (consumeTopBackDismiss()) return;
       const { activeTab: tab, zenMode: zen } = latestStateRef.current;
       if (zen) {
         setZenMode(false);

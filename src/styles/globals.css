@@ -820,6 +820,12 @@ input[type="range"].tactile-fader::-moz-range-thumb {
   .fluid-icon-settings,
   .fluid-live-dot,
   .colon-calm-breath,
+  .lake-drop-crown,
+  .lake-ring,
+  .clock-impulse-start-a,
+  .clock-impulse-start-b,
+  .clock-impulse-pause-a,
+  .clock-impulse-pause-b,
   .start-ripple {
     animation: none;
   }
@@ -1622,4 +1628,330 @@ input[type="range"].tactile-fader::-moz-range-thumb {
 
 .standby-stage[data-compact='true'] .standby-row-landscape[data-long='true'] {
   font-size: clamp(34px, calc(min(13.5cqw, 30dvh) * var(--clock-digit-scale, 1)), min(17cqw, 38dvh, 152px));
+}
+
+/* ============================================================
+ * 「水滴滴入湖面」全屏主题适配涟漪动效（纯 GPU transform + opacity 合成）
+ * - 落水瞬间：微光水珠轻跃 + 柔光水面折射 + 三层错峰同心波纹（亮波峰 + 暗波谷）向四周自然荡开
+ * - 墨石 (obsidian)：暗夜黑曜湖面（暖曜石强调色清波 vs 月色银灰静澜）
+ * - 素纸 (paper)：宣纸清溪水塘（朱砂/强调色水墨同心晕染 multiply 显色 vs 淡松墨微澜）
+ * - 松烟 (forest)：晨雾松潭碧波（苍松翡翠露波 vs 暮松青岚静澜）
+ * ============================================================ */
+.lake-ripple-layer {
+  isolation: isolate;
+}
+
+.lake-ripple-group {
+  /* 默认：墨石 obsidian 暗夜湖面光学色盘 */
+  --lake-start-drop: color-mix(in srgb, var(--accent) 55%, rgba(255, 248, 240, 0.85));
+  --lake-start-crest-1: color-mix(in srgb, var(--accent) 78%, rgba(255, 250, 244, 0.85));
+  --lake-start-crest-2: color-mix(in srgb, var(--accent) 58%, rgba(255, 244, 232, 0.56));
+  --lake-start-crest-3: color-mix(in srgb, var(--accent) 38%, rgba(255, 244, 232, 0.34));
+  --lake-start-glow: color-mix(in srgb, var(--accent) 44%, transparent);
+  --lake-start-trough: rgba(4, 5, 8, 0.42);
+  --lake-start-sheen: color-mix(in srgb, var(--accent) 28%, rgba(255, 244, 232, 0.16));
+  --lake-start-blend: screen;
+
+  --lake-pause-drop: rgba(232, 240, 252, 0.78);
+  --lake-pause-crest-1: rgba(224, 234, 248, 0.72);
+  --lake-pause-crest-2: rgba(196, 210, 230, 0.48);
+  --lake-pause-glow: rgba(186, 204, 232, 0.3);
+  --lake-pause-trough: rgba(4, 6, 10, 0.44);
+  --lake-pause-sheen: rgba(196, 212, 236, 0.18);
+  --lake-pause-blend: screen;
+}
+
+/* 素纸 paper 浅色宣纸水塘：柔和通透的水面光泽与清淡朱砂波峰，告别硬细线感 */
+[data-theme='paper'] .lake-ripple-group {
+  --lake-start-drop: color-mix(in srgb, var(--accent) 32%, rgba(255, 255, 255, 0.72));
+  --lake-start-crest-1: color-mix(in srgb, var(--accent) 42%, rgba(255, 255, 255, 0.62));
+  --lake-start-crest-2: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.48));
+  --lake-start-crest-3: color-mix(in srgb, var(--accent) 20%, rgba(255, 255, 255, 0.34));
+  --lake-start-glow: color-mix(in srgb, var(--accent) 28%, transparent);
+  --lake-start-trough: rgba(255, 255, 255, 0.85);
+  --lake-start-sheen: color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.25));
+  --lake-start-blend: normal;
+
+  --lake-pause-drop: rgba(74, 65, 56, 0.26);
+  --lake-pause-crest-1: rgba(58, 50, 42, 0.38);
+  --lake-pause-crest-2: rgba(78, 68, 58, 0.26);
+  --lake-pause-glow: rgba(66, 56, 46, 0.2);
+  --lake-pause-trough: rgba(255, 254, 250, 0.82);
+  --lake-pause-sheen: rgba(56, 48, 39, 0.12);
+  --lake-pause-blend: normal;
+}
+
+/* 松烟 forest 晨雾碧潭：翡翠露光波纹（开始） vs 青岚暮色静波（暂停） */
+[data-theme='forest'] .lake-ripple-group {
+  --lake-start-drop: color-mix(in srgb, var(--accent) 52%, rgba(232, 255, 242, 0.88));
+  --lake-start-crest-1: color-mix(in srgb, var(--accent) 76%, rgba(236, 255, 245, 0.86));
+  --lake-start-crest-2: color-mix(in srgb, var(--accent) 56%, rgba(214, 246, 230, 0.54));
+  --lake-start-crest-3: color-mix(in srgb, var(--accent) 36%, rgba(196, 236, 214, 0.34));
+  --lake-start-glow: color-mix(in srgb, var(--accent) 42%, transparent);
+  --lake-start-trough: rgba(3, 10, 7, 0.44);
+  --lake-start-sheen: color-mix(in srgb, var(--accent) 26%, rgba(210, 248, 228, 0.15));
+  --lake-start-blend: screen;
+
+  --lake-pause-drop: rgba(210, 236, 222, 0.74);
+  --lake-pause-crest-1: rgba(200, 230, 214, 0.68);
+  --lake-pause-crest-2: rgba(162, 198, 178, 0.46);
+  --lake-pause-glow: rgba(154, 198, 174, 0.28);
+  --lake-pause-trough: rgba(4, 10, 8, 0.44);
+  --lake-pause-sheen: rgba(170, 210, 188, 0.16);
+  --lake-pause-blend: screen;
+}
+
+/* 1. 湖面柔和液体散射光晕 */
+.lake-surface-sheen {
+  position: absolute;
+  left: var(--tap-x, 50%);
+  top: var(--tap-y, 50%);
+  width: 112vmax;
+  height: 112vmax;
+  margin-left: -56vmax;
+  margin-top: -56vmax;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+}
+
+.lake-ripple-start .lake-surface-sheen {
+  background: radial-gradient(
+    circle,
+    var(--lake-start-sheen) 0%,
+    color-mix(in srgb, var(--lake-start-sheen) 42%, transparent) 38%,
+    transparent 70%
+  );
+  mix-blend-mode: var(--lake-start-blend);
+  animation: lake-sheen-start 1.15s cubic-bezier(0.16, 0.84, 0.3, 1) forwards;
+}
+
+.lake-ripple-pause .lake-surface-sheen {
+  background: radial-gradient(
+    circle,
+    var(--lake-pause-sheen) 0%,
+    color-mix(in srgb, var(--lake-pause-sheen) 40%, transparent) 36%,
+    transparent 68%
+  );
+  mix-blend-mode: var(--lake-pause-blend);
+  animation: lake-sheen-pause 0.96s cubic-bezier(0.2, 0.82, 0.32, 1) forwards;
+}
+
+/* 2. 水滴入水瞬间落点小水珠（轻跃回弹后融于水面） */
+.lake-drop-crown {
+  position: absolute;
+  left: var(--tap-x, 50%);
+  top: var(--tap-y, 50%);
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  margin-top: -20px;
+  border-radius: 9999px;
+  will-change: transform, opacity;
+}
+
+.lake-ripple-start .lake-drop-crown {
+  background: radial-gradient(
+    circle,
+    var(--lake-start-drop) 0%,
+    color-mix(in srgb, var(--lake-start-drop) 36%, transparent) 52%,
+    transparent 76%
+  );
+  mix-blend-mode: var(--lake-start-blend);
+  animation: lake-drop-plop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.lake-ripple-pause .lake-drop-crown {
+  background: radial-gradient(
+    circle,
+    var(--lake-pause-drop) 0%,
+    color-mix(in srgb, var(--lake-pause-drop) 34%, transparent) 52%,
+    transparent 76%
+  );
+  mix-blend-mode: var(--lake-pause-blend);
+  animation: lake-drop-plop 0.38s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+/* 3. 同心水面波纹环（柔化液态波峰 + 柔和折射波谷，告别生硬细框，宛若清澈湖水荡开） */
+.lake-ring {
+  position: absolute;
+  left: var(--tap-x, 50%);
+  top: var(--tap-y, 50%);
+  border-radius: 9999px;
+  opacity: 0;
+  filter: blur(1.2px);
+  will-change: transform, opacity;
+}
+
+/* 开始/继续：3 层紧凑错峰宽幅湖面涟漪（让三道水波在扩散途中同时清晰可见） */
+.lake-ripple-start .lake-ring-1 {
+  width: 118vmax;
+  height: 118vmax;
+  margin-left: -59vmax;
+  margin-top: -59vmax;
+  border: 3px solid var(--lake-start-crest-1);
+  box-shadow:
+    0 0 26px 4px var(--lake-start-glow),
+    inset 0 0 26px 4px var(--lake-start-trough),
+    inset 0 0 12px 1px var(--lake-start-glow);
+  mix-blend-mode: var(--lake-start-blend);
+  animation: lake-wave-primary 1.24s cubic-bezier(0.14, 0.72, 0.24, 1) 0ms forwards;
+}
+
+.lake-ripple-start .lake-ring-2 {
+  width: 100vmax;
+  height: 100vmax;
+  margin-left: -50vmax;
+  margin-top: -50vmax;
+  border: 2.5px solid var(--lake-start-crest-2);
+  box-shadow:
+    0 0 20px 2px var(--lake-start-glow),
+    inset 0 0 18px 2px var(--lake-start-trough);
+  mix-blend-mode: var(--lake-start-blend);
+  animation: lake-wave-secondary 1.36s cubic-bezier(0.16, 0.7, 0.26, 1) 125ms forwards;
+}
+
+.lake-ripple-start .lake-ring-3 {
+  width: 82vmax;
+  height: 82vmax;
+  margin-left: -41vmax;
+  margin-top: -41vmax;
+  border: 2px solid var(--lake-start-crest-3);
+  box-shadow:
+    0 0 14px 1px var(--lake-start-glow),
+    inset 0 0 14px 1px var(--lake-start-trough);
+  mix-blend-mode: var(--lake-start-blend);
+  animation: lake-wave-tertiary 1.46s cubic-bezier(0.18, 0.68, 0.28, 1) 260ms forwards;
+}
+
+/* 暂停：2 层清冷柔和止水涟漪，幅度更克制，轻漾后归于平静 */
+.lake-ripple-pause .lake-ring-1 {
+  width: 84vmax;
+  height: 84vmax;
+  margin-left: -42vmax;
+  margin-top: -42vmax;
+  border: 2.5px solid var(--lake-pause-crest-1);
+  box-shadow:
+    0 0 22px 2px var(--lake-pause-glow),
+    inset 0 0 20px 2px var(--lake-pause-trough);
+  mix-blend-mode: var(--lake-pause-blend);
+  animation: lake-wave-pause-1 1.06s cubic-bezier(0.18, 0.72, 0.28, 1) 0ms forwards;
+}
+
+.lake-ripple-pause .lake-ring-2 {
+  width: 64vmax;
+  height: 64vmax;
+  margin-left: -32vmax;
+  margin-top: -32vmax;
+  border: 2px solid var(--lake-pause-crest-2);
+  box-shadow:
+    0 0 16px 1px var(--lake-pause-glow),
+    inset 0 0 14px 1px var(--lake-pause-trough);
+  mix-blend-mode: var(--lake-pause-blend);
+  animation: lake-wave-pause-2 1.18s cubic-bezier(0.2, 0.7, 0.3, 1) 145ms forwards;
+}
+
+@keyframes lake-sheen-start {
+  0%   { transform: scale(0.05); opacity: 0.92; }
+  35%  { opacity: 0.68; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+
+@keyframes lake-sheen-pause {
+  0%   { transform: scale(0.06); opacity: 0.78; }
+  40%  { opacity: 0.5; }
+  100% { transform: scale(1.06); opacity: 0; }
+}
+
+@keyframes lake-drop-plop {
+  0%   { transform: scale(0.18); opacity: 0.95; }
+  36%  { transform: scale(1.38); opacity: 0.85; }
+  68%  { transform: scale(0.72); opacity: 0.42; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+@keyframes lake-wave-primary {
+  0%   { transform: scale(0.024); opacity: 0.96; }
+  18%  { opacity: 0.9; }
+  58%  { opacity: 0.46; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+@keyframes lake-wave-secondary {
+  0%   { transform: scale(0.022); opacity: 0.82; }
+  22%  { opacity: 0.74; }
+  62%  { opacity: 0.34; }
+  100% { transform: scale(1.26); opacity: 0; }
+}
+
+@keyframes lake-wave-tertiary {
+  0%   { transform: scale(0.02); opacity: 0.66; }
+  24%  { opacity: 0.56; }
+  66%  { opacity: 0.24; }
+  100% { transform: scale(1.14); opacity: 0; }
+}
+
+@keyframes lake-wave-pause-1 {
+  0%   { transform: scale(0.03); opacity: 0.88; }
+  24%  { opacity: 0.74; }
+  66%  { opacity: 0.32; }
+  100% { transform: scale(1.08); opacity: 0; }
+}
+
+@keyframes lake-wave-pause-2 {
+  0%   { transform: scale(0.026); opacity: 0.7; }
+  26%  { opacity: 0.56; }
+  70%  { opacity: 0.22; }
+  100% { transform: scale(0.94); opacity: 0; }
+}
+
+/* 时钟本体随湖面水波的轻微浮沉回弹 */
+@keyframes clock-impulse-start-kf {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.03); }
+  68%  { transform: scale(0.994); }
+  100% { transform: scale(1); }
+}
+
+@keyframes clock-impulse-start-kf-alt {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(1.03); }
+  68%  { transform: scale(0.994); }
+  100% { transform: scale(1); }
+}
+
+@keyframes clock-impulse-pause-kf {
+  0%   { transform: scale(1); }
+  34%  { transform: scale(0.972); }
+  72%  { transform: scale(1.005); }
+  100% { transform: scale(1); }
+}
+
+@keyframes clock-impulse-pause-kf-alt {
+  0%   { transform: scale(1); }
+  34%  { transform: scale(0.972); }
+  72%  { transform: scale(1.005); }
+  100% { transform: scale(1); }
+}
+
+.clock-impulse-start-a {
+  animation: clock-impulse-start-kf 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clock-impulse-start-b {
+  animation: clock-impulse-start-kf-alt 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clock-impulse-pause-a {
+  animation: clock-impulse-pause-kf 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.clock-impulse-pause-b {
+  animation: clock-impulse-pause-kf-alt 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lake-ripple-start .lake-surface-sheen,
+  .lake-ripple-pause .lake-surface-sheen {
+    animation-duration: 0.4s;
+  }
 }

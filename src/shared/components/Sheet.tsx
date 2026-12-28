@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useId, type KeyboardEventHandler, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
+import { pushBackDismissHandler } from '@/platform/lifecycle';
 import { cn } from '@/shared/utils/cn';
 
 interface SheetProps {
@@ -26,8 +27,12 @@ export function Sheet({ open, onClose, title, subtitle, children, className, id,
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const popBack = pushBackDismissHandler(onClose);
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      popBack();
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [open, onClose]);
 
   if (!open || typeof document === 'undefined') return null;

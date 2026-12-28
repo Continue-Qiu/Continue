@@ -44,6 +44,7 @@ export function BauhausAnalogClock({
 }: ClockFaceProps) {
   const dialRef = useRef<HTMLDivElement | null>(null);
   const lastMinuteRef = useRef<number>(Math.round(durationMs / 60_000));
+  const dragOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const digitScale = useSettingsStore((state) => state.clockDigitScale);
   const readoutFontSize = Math.round(22 * Math.max(0.72, Math.min(1.36, digitScale)));
@@ -92,10 +93,31 @@ export function BauhausAnalogClock({
       event.clientY - (rect.top + rect.height / 2),
     );
     if (dist < rect.width * 0.18 || dist > rect.width * 0.54) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    dragOriginRef.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
     lastMinuteRef.current = totalMinutes;
-    setDragging(true);
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const origin = dragOriginRef.current;
+    if (!origin || origin.pointerId !== event.pointerId) return;
+    if (!dragging) {
+      if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) < 8) return;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // ignore
+      }
+      setDragging(true);
+    }
     updateMinutesFromPointer(event.clientX, event.clientY);
+  };
+
+  const endDialDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragging) {
+      event.stopPropagation();
+    }
+    dragOriginRef.current = null;
+    if (dragging) setDragging(false);
   };
 
   const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
@@ -107,10 +129,12 @@ export function BauhausAnalogClock({
   return (
     <div
       ref={dialRef}
+      role="timer"
+      aria-label={`计时 ${formattedTime}`}
       onPointerDown={handlePointerDown}
-      onPointerMove={(e) => dragging && updateMinutesFromPointer(e.clientX, e.clientY)}
-      onPointerUp={() => dragging && setDragging(false)}
-      onPointerCancel={() => dragging && setDragging(false)}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDialDrag}
+      onPointerCancel={endDialDrag}
       onWheel={handleWheel}
       className={cn(
         'relative flex items-center justify-center aspect-square select-none',

@@ -84,9 +84,35 @@ export function subscribeAppVisibility(onChange: (isActive: boolean) => void): (
   };
 }
 
+const backDismissStack: Array<() => void> = [];
+
+/**
+ * 向全局返回栈注册一个可关闭的浮层/抽屉回调（LIFO）。
+ * Android 硬件/手势返回键会优先逐层关闭最顶层抽屉，避免直接退到后台。
+ */
+export function pushBackDismissHandler(onDismiss: () => void): () => void {
+  backDismissStack.push(onDismiss);
+  return () => {
+    const idx = backDismissStack.lastIndexOf(onDismiss);
+    if (idx !== -1) {
+      backDismissStack.splice(idx, 1);
+    }
+  };
+}
+
+/**
+ * 尝试消费一次顶层抽屉关闭，返回是否已消费。
+ */
+export function consumeTopBackDismiss(): boolean {
+  const top = backDismissStack[backDismissStack.length - 1];
+  if (!top) return false;
+  top();
+  return true;
+}
+
 /**
  * 订阅原生 Android 系统返回键。
- * 回调返回 true 表示已消费（例如退出沉浸态或回到主页）；返回 false 则交由系统最小化至后台。
+ * 回调返回 true 表示已消费（例如关闭弹窗、退出沉浸态或回到主页）；返回 false 则交由系统最小化至后台。
  */
 export function subscribeNativeBackButton(onBack: () => boolean): () => void {
   if (detectRuntimePlatform() !== 'capacitor') {
@@ -97,6 +123,9 @@ export function subscribeNativeBackButton(onBack: () => boolean): () => void {
   let removeHandle: (() => void) | null = null;
 
   void CapApp.addListener('backButton', () => {
+    if (consumeTopBackDismiss()) {
+      return;
+    }
     const consumed = onBack();
     if (!consumed) {
       void CapApp.minimizeApp().catch(() => {

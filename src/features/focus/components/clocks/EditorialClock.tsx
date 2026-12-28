@@ -9,6 +9,7 @@ import { cn } from '@/shared/utils/cn';
 export function EditorialClock({
   formattedTime,
   displayMs,
+  phaseLabel,
   status,
   isStopwatch,
   compact = false,
@@ -27,6 +28,8 @@ export function EditorialClock({
   return (
     <div
       onWheel={handleWheel}
+      role="timer"
+      aria-label={`${phaseLabel} ${formattedTime}`}
       className={cn(
         'flex flex-col items-center justify-center w-full max-w-full px-3 select-none text-center',
         compact ? 'py-2' : 'min-h-[220px] sm:min-h-[280px] py-4',

@@ -1,9 +1,17 @@
 package com.continuefocus.app;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.os.Build;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.WebView;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -110,5 +118,70 @@ public class FocusNativePlugin extends Plugin {
         JSObject res = new JSObject();
         res.put("ok", true);
         call.resolve(res);
+    }
+
+    @PluginMethod
+    public void setKeepScreenOn(PluginCall call) {
+        final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        final Activity activity = getActivity();
+        if (activity == null) {
+            JSObject res = new JSObject();
+            res.put("ok", false);
+            call.resolve(res);
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            Window window = activity.getWindow();
+            if (window != null) {
+                if (enabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            }
+            JSObject res = new JSObject();
+            res.put("ok", true);
+            call.resolve(res);
+        });
+    }
+
+    @PluginMethod
+    public void setSystemBarsAppearance(PluginCall call) {
+        final boolean isLight = Boolean.TRUE.equals(call.getBoolean("isLight", false));
+        final String bgHex = call.getString("backgroundColor", isLight ? "#F4F1EA" : "#111110");
+        final Activity activity = getActivity();
+        if (activity == null) {
+            JSObject res = new JSObject();
+            res.put("ok", false);
+            call.resolve(res);
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            try {
+                Window window = activity.getWindow();
+                if (window != null) {
+                    WindowInsetsControllerCompat controller =
+                        WindowCompat.getInsetsController(window, window.getDecorView());
+                    if (controller != null) {
+                        controller.setAppearanceLightStatusBars(isLight);
+                        controller.setAppearanceLightNavigationBars(isLight);
+                    }
+                }
+                int parsedColor = Color.parseColor(bgHex);
+                View root = activity.findViewById(android.R.id.content);
+                if (root != null) {
+                    root.setBackgroundColor(parsedColor);
+                }
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    WebView webView = getBridge().getWebView();
+                    webView.setBackgroundColor(parsedColor);
+                }
+            } catch (Exception ignored) {
+                // ignore malformed color or legacy window restrictions
+            }
+            JSObject res = new JSObject();
+            res.put("ok", true);
+            call.resolve(res);
+        });
     }
 }

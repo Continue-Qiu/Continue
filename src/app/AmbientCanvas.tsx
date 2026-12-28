@@ -43,6 +43,7 @@ function SceneFlowBackdrop({
   phase: TimerPhase;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const scene = getActiveSoundScene(activePresetId);
   const isLight = theme === 'paper';
   const stops = resolveSilkStops(scene, isLight);
@@ -70,7 +71,10 @@ function SceneFlowBackdrop({
   const paintStep = (nowSec: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctxRef.current) {
+      ctxRef.current = canvas.getContext('2d', { alpha: false });
+    }
+    const ctx = ctxRef.current;
     if (!ctx) return;
 
     const st = stateRef.current;

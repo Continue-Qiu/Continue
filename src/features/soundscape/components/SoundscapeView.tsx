@@ -123,7 +123,7 @@ export function SoundscapeView() {
           <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-tight text-[var(--ink-1)]">
             声景与氛围
           </h1>
-          <p className="text-xs text-[var(--ink-3)] mt-1">
+          <p className="text-xs text-[var(--ink-2)]/85 mt-1">
             多轨本地实时合成声场，离线可用。
           </p>
         </div>
@@ -192,7 +192,7 @@ export function SoundscapeView() {
       <section className="space-y-3">
         <div className="flex items-center justify-between px-0.5">
           <span className="app-section-eyebrow">沉浸场景</span>
-          <span className="text-[11px] text-[var(--ink-3)] tabular-nums">{SOUND_PRESETS.length} 套</span>
+          <span className="text-[11px] text-[var(--ink-2)]/80 tabular-nums">{SOUND_PRESETS.length} 套</span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           {SOUND_PRESETS.map((preset) => {

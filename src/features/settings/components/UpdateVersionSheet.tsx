@@ -1,4 +1,5 @@
 import { Download, Minimize2, RefreshCw, XCircle } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
 import { version as APP_VERSION } from '../../../../package.json';
 import { useUpdaterStore } from '@/features/settings/store/useUpdaterStore';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
@@ -7,8 +8,59 @@ import {
   formatTransferSize,
   formatTransferSpeed,
 } from '@/platform/appUpdater';
+import { detectRuntimePlatform } from '@/platform/detector';
 import { Button } from '@/shared/components/Button';
 import { Sheet } from '@/shared/components/Sheet';
+
+type ParsedReleaseBlock =
+  | { kind: 'heading'; text: string }
+  | { kind: 'bullet'; text: string }
+  | { kind: 'paragraph'; text: string };
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[var(--ink-1)]">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-[var(--surface-3)]/70 px-1 py-0.5 font-mono text-[10.5px] text-[var(--ink-1)]"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    return <Fragment key={idx}>{token}</Fragment>;
+  });
+}
+
+function parseReleaseNotes(raw: string): ParsedReleaseBlock[] {
+  const blocks: ParsedReleaseBlock[] = [];
+  for (const rawLine of raw.replace(/\r\n/g, '\n').split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    // 跳过顶部重复的版本/标签/体积元数据行，保持更新说明聚焦真实变动
+    if (/^#\s+/.test(line)) continue;
+    if (/^[-*]\s+\*\*(版本|标签|包名|APK\s*体积|SHA-256)\*\*/i.test(line)) continue;
+    if (/^#{2,3}\s+/.test(line)) {
+      blocks.push({ kind: 'heading', text: line.replace(/^#{2,3}\s+/, '').trim() });
+      continue;
+    }
+    if (/^[-*•]\s+/.test(line)) {
+      blocks.push({ kind: 'bullet', text: line.replace(/^[-*•]\s+/, '').trim() });
+      continue;
+    }
+    blocks.push({ kind: 'paragraph', text: line });
+  }
+  return blocks;
+}
 
 /**
  * 全局版本更新抽屉（挂载于 AppShell，跨页面不中断后台下载）
@@ -26,10 +78,12 @@ export function UpdateVersionSheet() {
   const switchToBackground = useUpdaterStore((s) => s.switchToBackground);
   const cancelDownload = useUpdaterStore((s) => s.cancelDownload);
 
+  const isNative = detectRuntimePlatform() === 'capacitor';
   const isTransferring = phase === 'downloading' || phase === 'installing';
   const determinate = progress.percent >= 0;
   const barPercent = determinate ? Math.max(2, Math.min(100, progress.percent)) : 35;
   const speedText = formatTransferSpeed(progress.speedBps);
+  const parsedNotes = release?.notes ? parseReleaseNotes(release.notes) : [];
 
   return (
     <Sheet
@@ -154,10 +208,30 @@ export function UpdateVersionSheet() {
                 </div>
               </div>
               {hint && <p className="text-xs text-[var(--accent-break)]">{hint}</p>}
-              {release.notes && (
-                <p className="text-xs text-[var(--ink-3)] whitespace-pre-line line-clamp-6 leading-relaxed border-t border-[var(--hairline)] pt-2.5">
-                  {release.notes}
-                </p>
+              {parsedNotes.length > 0 && (
+                <div className="max-h-[32dvh] calm-scroll border-t border-[var(--hairline)] pt-2.5 pr-1 space-y-1.5 text-xs text-[var(--ink-2)] leading-relaxed">
+                  {parsedNotes.map((block, idx) => {
+                    if (block.kind === 'heading') {
+                      return (
+                        <div
+                          key={idx}
+                          className="pt-1 text-[11px] font-semibold tracking-wide text-[var(--ink-1)]"
+                        >
+                          {renderInlineMarkdown(block.text)}
+                        </div>
+                      );
+                    }
+                    if (block.kind === 'bullet') {
+                      return (
+                        <div key={idx} className="flex items-start gap-2">
+                          <span className="mt-1.5 h-1 w-1 rounded-full bg-[var(--accent)] shrink-0" />
+                          <span className="min-w-0">{renderInlineMarkdown(block.text)}</span>
+                        </div>
+                      );
+                    }
+                    return <p key={idx}>{renderInlineMarkdown(block.text)}</p>;
+                  })}
+                </div>
               )}
             </div>
 
@@ -173,8 +247,12 @@ export function UpdateVersionSheet() {
                 >
                   <Download className="h-3.5 w-3.5" />
                   {hasNewer
-                    ? `立即下载安装 ${release.tagName}`
-                    : `重新下载 ${release.tagName}`}
+                    ? isNative
+                      ? `立即下载安装 ${release.tagName}`
+                      : `下载 Android 安装包 ${release.tagName}`
+                    : isNative
+                      ? `重新下载 ${release.tagName}`
+                      : `下载 Android 安装包 ${release.tagName}`}
                 </Button>
               )}
               <Button

@@ -37,6 +37,8 @@ export function VesselClock({
   return (
     <div
       onWheel={handleWheel}
+      role="timer"
+      aria-label={`计时 ${formattedTime}`}
       className={cn(
         'relative flex items-center justify-center select-none',
         compact ? 'w-[220px] h-[clamp(192px,68dvh,256px)]' : 'w-[clamp(210px,62vw,264px)] h-[clamp(256px,46dvh,348px)]',

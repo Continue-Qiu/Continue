@@ -46,6 +46,8 @@ public class AppUpdaterPlugin extends Plugin {
 
     private volatile boolean downloading = false;
     private volatile boolean inBackground = false;
+    private volatile boolean pendingBackgroundInstall = false;
+    private volatile boolean appInForeground = true;
     private volatile boolean cancelled = false;
     private volatile String activeVersion = "";
     private volatile int lastPercent = 0;
@@ -56,14 +58,41 @@ public class AppUpdaterPlugin extends Plugin {
     public void load() {
         super.load();
         activeInstance = new WeakReference<>(this);
+        appInForeground = true;
+    }
+
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        appInForeground = true;
+    }
+
+    @Override
+    protected void handleOnPause() {
+        appInForeground = false;
+        super.handleOnPause();
     }
 
     @Override
     protected void handleOnDestroy() {
+        appInForeground = false;
         if (activeInstance.get() == this) {
             activeInstance.clear();
         }
         super.handleOnDestroy();
+    }
+
+    public static boolean shouldUseBackgroundConfirm() {
+        AppUpdaterPlugin plugin = activeInstance.get();
+        if (plugin == null) return true;
+        return plugin.pendingBackgroundInstall || !plugin.appInForeground;
+    }
+
+    public static void clearPendingBackgroundInstall() {
+        AppUpdaterPlugin plugin = activeInstance.get();
+        if (plugin != null) {
+            plugin.pendingBackgroundInstall = false;
+        }
     }
 
     public static void notifyInstallResult(String status, String message, Intent pendingActionIntent) {
@@ -173,7 +202,7 @@ public class AppUpdaterPlugin extends Plugin {
                         if (next == null || next.isEmpty()) {
                             throw new IllegalStateException("Empty redirect location");
                         }
-                        currentUrl = next;
+                        currentUrl = new URL(url, next).toString();
                         continue;
                     }
                     if (code < 200 || code >= 300) {
@@ -265,10 +294,12 @@ public class AppUpdaterPlugin extends Plugin {
                 lastTotal = finalBytes;
                 emitProgress("installing", 100, finalBytes, finalBytes, currentSpeedBps);
 
+                pendingBackgroundInstall = inBackground || !appInForeground;
                 boolean committedWithSession = installViaPackageInstallerSession(outFile);
                 if (!committedWithSession) {
+                    pendingBackgroundInstall = false;
                     launchLegacyActionViewInstaller(outFile);
-                } else if (!inBackground) {
+                } else if (!pendingBackgroundInstall) {
                     cancelNotification();
                 }
 

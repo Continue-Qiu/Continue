@@ -18,7 +18,7 @@ type FrameCallback = (nowSec: number) => void;
 const subscribers = new Set<FrameCallback>();
 let rafId: number | null = null;
 let lastTickMs = 0;
-const FRAME_INTERVAL_MS = 32;
+const FRAME_INTERVAL_MS = 46;
 
 function tickLoop(nowMs: number) {
   if (subscribers.size === 0) {
@@ -57,7 +57,10 @@ interface SceneArtProps {
 }
 
 export function SceneArt({ preset, isLight, active = false, className, children }: SceneArtProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const visibleRef = useRef(true);
   const stops = resolveSilkStops(preset, isLight);
   const seeds = hashSilkSeed(preset.id);
   const speed = SILK_TEMPO_SPEED[preset.palette.tempo] * (active ? 1.16 : 1);
@@ -80,7 +83,10 @@ export function SceneArt({ preset, isLight, active = false, className, children 
   const paintAt = (nowSec: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctxRef.current) {
+      ctxRef.current = canvas.getContext('2d', { alpha: false });
+    }
+    const ctx = ctxRef.current;
     if (!ctx) return;
 
     const { stops: curStops, seeds: curSeeds, speed: curSpeed } = stateRef.current;
@@ -110,15 +116,34 @@ export function SceneArt({ preset, isLight, active = false, className, children 
       paintAt(2.4);
       return;
     }
-    return subscribeTicker((nowSec) => {
+
+    let observer: IntersectionObserver | null = null;
+    const node = containerRef.current;
+    if (node && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          visibleRef.current = entries.some((entry) => entry.isIntersecting);
+        },
+        { rootMargin: '80px' },
+      );
+      observer.observe(node);
+    }
+
+    const unsub = subscribeTicker((nowSec) => {
+      if (!visibleRef.current) return;
       paintAt(nowSec);
     });
+    return () => {
+      observer?.disconnect();
+      unsub();
+    };
   }, []);
 
   const fallbackBg = `rgb(${stops.primary[0]}, ${stops.primary[1]}, ${stops.primary[2]})`;
 
   return (
     <div
+      ref={containerRef}
       className={cn('scene-art', active && 'scene-art-active', className)}
       style={{ backgroundColor: fallbackBg }}
     >

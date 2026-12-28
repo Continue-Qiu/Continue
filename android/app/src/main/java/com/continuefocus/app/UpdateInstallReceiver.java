@@ -29,18 +29,32 @@ public class UpdateInstallReceiver extends BroadcastReceiver {
                 : intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirmIntent != null) {
                 confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                try {
-                    context.startActivity(confirmIntent);
-                } catch (Exception err) {
+                boolean backgroundConfirm = AppUpdaterPlugin.shouldUseBackgroundConfirm();
+                AppUpdaterPlugin.clearPendingBackgroundInstall();
+                if (backgroundConfirm) {
+                    // Android 12+ 后台 BroadcastReceiver 调用 startActivity 会被系统静默拦截，
+                    // 优先发出高可达通知栏确认入口，防止后台更新完成却无提示。
                     AppUpdaterPlugin.notifyInstallResult(
                         "background_confirm_needed",
-                        "请点击通知栏确认安装更新",
+                        "新版本下载完成，请点击通知栏确认覆盖安装",
                         confirmIntent
                     );
+                } else {
+                    try {
+                        context.startActivity(confirmIntent);
+                    } catch (Exception err) {
+                        AppUpdaterPlugin.notifyInstallResult(
+                            "background_confirm_needed",
+                            "请点击通知栏确认安装更新",
+                            confirmIntent
+                        );
+                    }
                 }
             }
             return;
         }
+
+        AppUpdaterPlugin.clearPendingBackgroundInstall();
 
         if (status == PackageInstaller.STATUS_SUCCESS) {
             AppUpdaterPlugin.notifyInstallResult("installed", "更新安装完成", null);

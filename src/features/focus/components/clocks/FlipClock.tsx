@@ -115,6 +115,8 @@ export function FlipClock({
   return (
     <div
       onWheel={handleWheel}
+      role="timer"
+      aria-label={`计时 ${formattedTime}`}
       className={cn(
         'flex flex-col items-center justify-center select-none',
         compact ? 'py-1' : 'min-h-[260px] sm:min-h-[312px] py-2',

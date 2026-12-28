@@ -4,7 +4,9 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -38,6 +40,28 @@ public class LocalVaultPlugin extends Plugin {
     private static final String PRIVATE_FILE = "continue-vault.json";
     private static final String PUBLIC_SUBDIR = "Continue";
     private static final String PUBLIC_FILE = "continue-backup.json";
+    private static final String PREFS_NAME = "continue_local_vault_prefs";
+    private static final String KEY_PUBLIC_DOC_URI = "public_doc_uri";
+
+    private Uri getCachedPublicUri() {
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String raw = prefs.getString(KEY_PUBLIC_DOC_URI, null);
+            return (raw != null && !raw.isEmpty()) ? Uri.parse(raw) : null;
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private void saveCachedPublicUri(Uri uri) {
+        if (uri == null) return;
+        try {
+            SharedPreferences prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().putString(KEY_PUBLIC_DOC_URI, uri.toString()).apply();
+        } catch (Exception ignored) {
+            // ignore
+        }
+    }
 
     private File getPrivateFile() {
         File dir = new File(getContext().getFilesDir(), PRIVATE_DIR);
@@ -175,6 +199,21 @@ public class LocalVaultPlugin extends Plugin {
             ContentResolver resolver = getContext().getContentResolver();
             Uri collection = MediaStore.Files.getContentUri("external");
             String relativePath = Environment.DIRECTORY_DOCUMENTS + "/" + PUBLIC_SUBDIR + "/";
+
+            // 1. 优先复用本实例已持久化的 MediaStore Uri，杜绝卸载重装后重复创建 (1)/(2)/(3) 副本
+            Uri cachedUri = getCachedPublicUri();
+            if (cachedUri != null) {
+                try (OutputStream out = resolver.openOutputStream(cachedUri, "wt")) {
+                    if (out != null) {
+                        out.write(bytes);
+                        out.flush();
+                        return true;
+                    }
+                } catch (Exception ignored) {
+                    // 缓存 Uri 失效时继续走查找/创建逻辑
+                }
+            }
+
             Uri existingUri = findExistingMediaStoreFile(resolver, collection, relativePath, PUBLIC_FILE);
 
             try {
@@ -192,14 +231,11 @@ public class LocalVaultPlugin extends Plugin {
                     out.write(bytes);
                     out.flush();
                 }
+                saveCachedPublicUri(targetUri);
                 return true;
             } catch (Exception ignored) {
-                // 若此前卸载遗留同名文件由旧 UID 创建导致不可覆写，尝试直接写入带时间戳回退或忽略
+                // 若此前卸载遗留同名文件由旧 UID 创建导致不可覆写，写入独立最新副本并记住其 Uri
                 try {
-                    ContentValues values = new ContentValues();
-                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, "continue-backup-latest.json");
-                    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
-                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
                     Uri fallbackUri = findExistingMediaStoreFile(
                         resolver,
                         collection,
@@ -207,6 +243,10 @@ public class LocalVaultPlugin extends Plugin {
                         "continue-backup-latest.json"
                     );
                     if (fallbackUri == null) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.MediaColumns.DISPLAY_NAME, "continue-backup-latest.json");
+                        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
                         fallbackUri = resolver.insert(collection, values);
                     }
                     if (fallbackUri == null) return false;
@@ -215,6 +255,7 @@ public class LocalVaultPlugin extends Plugin {
                         out.write(bytes);
                         out.flush();
                     }
+                    saveCachedPublicUri(fallbackUri);
                     return true;
                 } catch (Exception ignoredInner) {
                     return false;
@@ -241,6 +282,14 @@ public class LocalVaultPlugin extends Plugin {
     private String readPublicDocumentsIfAccessible() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ContentResolver resolver = getContext().getContentResolver();
+            Uri cachedUri = getCachedPublicUri();
+            if (cachedUri != null) {
+                try (InputStream in = resolver.openInputStream(cachedUri)) {
+                    if (in != null) return readStreamUtf8(in);
+                } catch (Exception ignored) {
+                    // fallback to query
+                }
+            }
             Uri collection = MediaStore.Files.getContentUri("external");
             String relativePath = Environment.DIRECTORY_DOCUMENTS + "/" + PUBLIC_SUBDIR + "/";
             for (String candidate : new String[] { PUBLIC_FILE, "continue-backup-latest.json" }) {

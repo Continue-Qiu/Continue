@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { CLOCK_FACES } from '@/domain/constants/presets';
 import type { ClockFaceId } from '@/domain/models/focus';
 import { triggerTactile } from '@/infrastructure/audio/tactileSound';
@@ -171,6 +172,16 @@ interface ClockStyleSheetProps {
 }
 
 export function ClockStyleSheet({ open, value, onSelect, onClose }: ClockStyleSheetProps) {
+  const activeCardRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const raf = window.requestAnimationFrame(() => {
+      activeCardRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' as ScrollBehavior });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, value]);
+
   return (
     <Sheet
       open={open}
@@ -179,12 +190,13 @@ export function ClockStyleSheet({ open, value, onSelect, onClose }: ClockStyleSh
       subtitle="选择最舒适的时间呈现方式，快捷键 C 可随时切换。"
       className="sm:max-w-[540px]"
     >
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-2 pb-2">
         {CLOCK_FACES.map((face) => {
           const active = face.id === value;
           return (
             <button
               key={face.id}
+              ref={active ? activeCardRef : undefined}
               type="button"
               onClick={() => {
                 triggerTactile('press');
@@ -192,13 +204,13 @@ export function ClockStyleSheet({ open, value, onSelect, onClose }: ClockStyleSh
                 onClose();
               }}
               className={cn(
-                'rounded-xl p-3 border text-left cursor-pointer transition-all',
+                'rounded-xl p-2.5 border text-left cursor-pointer transition-all',
                 active
                   ? 'bg-[var(--surface-2)] border-[var(--accent)]'
                   : 'surface-panel hover:border-[var(--hairline-strong)]',
               )}
             >
-              <div className="rounded-lg bg-[var(--surface-0)] border border-[var(--hairline)] px-2 py-2 mb-2.5">
+              <div className="rounded-lg bg-[var(--surface-0)] border border-[var(--hairline)] px-2 py-1.5 mb-2">
                 <ClockFacePreview id={face.id} active={active} />
               </div>
               <div className="flex items-center justify-between gap-1">
@@ -208,7 +220,7 @@ export function ClockStyleSheet({ open, value, onSelect, onClose }: ClockStyleSh
                 </div>
                 {active && <Check className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />}
               </div>
-              <p className="text-[10px] text-[var(--ink-3)] mt-1 leading-snug line-clamp-2">
+              <p className="text-[10px] text-[var(--ink-3)] mt-0.5 leading-snug line-clamp-2">
                 {face.description}
               </p>
             </button>

@@ -97,7 +97,7 @@ export function InsightsView() {
           <h1 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] leading-tight text-[var(--ink-1)]">
             洞察
           </h1>
-          <p className="text-xs text-[var(--ink-3)] mt-1">所有统计均在设备本地实时计算。</p>
+          <p className="text-xs text-[var(--ink-2)]/85 mt-1">所有统计均在设备本地实时计算。</p>
         </div>
 
         {sessions.length === 0 && (
@@ -242,10 +242,14 @@ export function InsightsView() {
                         {label}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[var(--ink-3)] mt-0.5 flex items-center gap-2 flex-wrap">
-                      <span>{formatSessionTime(session.completedAt)}</span>
-                      {session.note && <span className="truncate max-w-[260px]">· {session.note}</span>}
+                    <div className="text-[11px] text-[var(--ink-2)]/80 mt-0.5 tabular-nums">
+                      {formatSessionTime(session.completedAt)}
                     </div>
+                    {session.note && (
+                      <div className="text-[11px] text-[var(--ink-3)] mt-0.5 line-clamp-1">
+                        {session.note}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">

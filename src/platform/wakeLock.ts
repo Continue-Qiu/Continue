@@ -1,13 +1,16 @@
+import { setNativeKeepScreenOn } from '@/platform/nativeFocus';
+
 let activeSentinel: WakeLockSentinel | null = null;
 
 /**
  * 屏幕常亮适配层：
- * Web / PWA 使用 Screen Wake Lock API；
- * 后续封装 Capacitor 时在此处切换为 `@capacitor-community/keep-awake`。
+ * - Android 原生客户端直接设置 Window FLAG_KEEP_SCREEN_ON（专注桌面时钟永不息屏）
+ * - Web / PWA 使用 Screen Wake Lock API
  */
 export async function acquireWakeLock(): Promise<boolean> {
-  if (typeof navigator === 'undefined') return false;
-  if (!navigator.wakeLock) return false;
+  const nativeOk = await setNativeKeepScreenOn(true);
+  if (typeof navigator === 'undefined') return nativeOk;
+  if (!navigator.wakeLock) return nativeOk;
   if (activeSentinel && !activeSentinel.released) return true;
 
   try {
@@ -20,11 +23,12 @@ export async function acquireWakeLock(): Promise<boolean> {
     activeSentinel = sentinel;
     return true;
   } catch {
-    return false;
+    return nativeOk;
   }
 }
 
 export async function releaseWakeLock(): Promise<void> {
+  void setNativeKeepScreenOn(false);
   if (!activeSentinel) return;
   try {
     await activeSentinel.release();
